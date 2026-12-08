@@ -9,6 +9,8 @@ export type NewTask = {
   projectId: string
   /** Must be the id of a task type of that project. */
   typeId: string
+  /** Must be the id of a task state of that project. */
+  stateId: string
   title: string
   description: string
 }
@@ -18,6 +20,17 @@ export type TaskRepository = {
   list(projectId?: string): Promise<Task[]>
   /** actorId is the user who creates the task. */
   create(task: NewTask, actorId: string): Promise<Task>
+  /** Returns undefined when there is no such task. */
+  find(id: string): Promise<Task | undefined>
+  /**
+   * Moves a task to a state, which must be one of its project. Returns
+   * undefined when there is no such task. actorId is the user who moves it.
+   */
+  setState(
+    id: string,
+    stateId: string,
+    actorId: string,
+  ): Promise<Task | undefined>
 }
 
 // Drizzle sends every value as a query parameter, never as part of the
@@ -40,6 +53,20 @@ export function createTaskRepository(db: Database): TaskRepository {
         .values({ ...task, createdBy: actorId, updatedBy: actorId })
         .returning()
       return created
+    },
+
+    async find(id) {
+      const [task] = await db.select().from(tasks).where(eq(tasks.id, id))
+      return task
+    },
+
+    async setState(id, stateId, actorId) {
+      const [changed] = await db
+        .update(tasks)
+        .set({ stateId, updatedBy: actorId })
+        .where(eq(tasks.id, id))
+        .returning()
+      return changed
     },
   }
 }

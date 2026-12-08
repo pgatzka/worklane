@@ -116,7 +116,13 @@ test('lists the types of a project by name, with their number of tasks', async (
   await createType(api, bug)
   const [task] = api.taskTypes.stored
   await api.tasks.create(
-    { projectId: website.id, typeId: task.id, title: 'Ok', description: '' },
+    {
+      projectId: website.id,
+      typeId: task.id,
+      stateId: api.taskStates.stored[0].id,
+      title: 'Ok',
+      description: '',
+    },
     api.users.stored[0].id,
   )
 
@@ -204,7 +210,13 @@ test('keeps a type that a task has', async () => {
   const [type] = api.taskTypes.stored
   await signedIn(api)
   await api.tasks.create(
-    { projectId: project.id, typeId: type.id, title: 'Ok', description: '' },
+    {
+      projectId: project.id,
+      typeId: type.id,
+      stateId: api.taskStates.stored[0].id,
+      title: 'Ok',
+      description: '',
+    },
     api.users.stored[0].id,
   )
 

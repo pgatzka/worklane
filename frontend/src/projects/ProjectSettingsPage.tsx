@@ -19,6 +19,8 @@ import TaskTypeIcon, { TaskTypeGlyph } from '../taskTypes/TaskTypeIcon.tsx'
 import { changeProject, DESCRIPTION_MAX_LENGTH, projectHref } from './api.ts'
 import type { Project } from './api.ts'
 import { ProjectNotFound } from './ProjectPage.tsx'
+import { taskCountText } from './taskCountText.ts'
+import TaskStatesSettings from './TaskStatesSettings.tsx'
 import './ProjectsPage.css'
 
 type DescriptionProps = {
@@ -147,14 +149,14 @@ function TaskTypeForm({
 
   return (
     <form
-      className="types-form"
+      className="settings-editor"
       aria-label={label}
       noValidate
       onSubmit={handleSubmit}
     >
       <label className="field">
         <span className="field-label">Name</span>
-        <span className="types-form-name">
+        <span className="settings-editor-name">
           <TaskTypeIcon type={type} />
           <input
             ref={nameInput}
@@ -239,13 +241,6 @@ function TaskTypeForm({
       </div>
     </form>
   )
-}
-
-function taskCountText(count: number) {
-  if (count === 0) {
-    return 'No tasks'
-  }
-  return count === 1 ? '1 task' : `${count} tasks`
 }
 
 const NEW_TYPE: TaskTypeInput = {
@@ -333,7 +328,7 @@ function TaskTypes({ project }: { project: Project }) {
 
   return (
     <section className="page-section" aria-labelledby="types-heading">
-      <div className="types-header">
+      <div className="settings-header">
         <div>
           <div className="page-section-header">
             <h2 id="types-heading">Task types</h2>
@@ -350,14 +345,14 @@ function TaskTypes({ project }: { project: Project }) {
 
       {load === 'loading' && (
         <ul
-          className="card types-list"
+          className="card settings-list"
           role="status"
           aria-label="Loading task types"
         >
           {[0, 1].map((row) => (
-            <li key={row} className="types-item">
-              <span className="skeleton types-skeleton-icon" />
-              <span className="skeleton types-skeleton-name" />
+            <li key={row} className="settings-item">
+              <span className="skeleton settings-skeleton-icon" />
+              <span className="skeleton settings-skeleton-name" />
             </li>
           ))}
         </ul>
@@ -403,9 +398,9 @@ function TaskTypes({ project }: { project: Project }) {
       )}
 
       {load === 'ready' && (types.length > 0 || editing === 'new') && (
-        <ul className="card types-list">
+        <ul className="card settings-list">
           {editing === 'new' && (
-            <li className="types-item-form">
+            <li className="settings-item-form">
               <TaskTypeForm
                 initial={NEW_TYPE}
                 label="Add a task type"
@@ -417,7 +412,7 @@ function TaskTypes({ project }: { project: Project }) {
           )}
           {types.map((type) =>
             editing === type.id ? (
-              <li key={type.id} className="types-item-form">
+              <li key={type.id} className="settings-item-form">
                 <TaskTypeForm
                   initial={type}
                   label={`Edit ${type.name}`}
@@ -427,10 +422,10 @@ function TaskTypes({ project }: { project: Project }) {
                 />
               </li>
             ) : (
-              <li key={type.id} className="types-item">
+              <li key={type.id} className="settings-item">
                 <TaskTypeIcon type={type} />
-                <span className="types-item-name">{type.name}</span>
-                <span className="types-item-count muted">
+                <span className="settings-item-name">{type.name}</span>
+                <span className="settings-item-count muted">
                   {taskCountText(type.taskCount)}
                 </span>
                 <button
@@ -471,7 +466,10 @@ type Props = {
   onChanged: (project: Project) => void
 }
 
-/** Where the description and the task types of one project are set. */
+/**
+ * Where the description, the task states and the task types of one
+ * project are set.
+ */
 export default function ProjectSettingsPage({ project, onChanged }: Props) {
   if (!project) {
     return <ProjectNotFound />
@@ -499,7 +497,10 @@ export default function ProjectSettingsPage({ project, onChanged }: Props) {
             onChanged={onChanged}
           />
         </div>
-        <TaskTypes key={project.id} project={project} />
+        <div className="page-split-main">
+          <TaskStatesSettings key={`states ${project.id}`} project={project} />
+          <TaskTypes key={`types ${project.id}`} project={project} />
+        </div>
       </div>
     </main>
   )

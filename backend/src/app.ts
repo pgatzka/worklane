@@ -5,7 +5,9 @@ import type { SessionRepository } from './auth/sessionRepository.ts'
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
 import type { ProjectRepository } from './projects/repository.ts'
 import { registerProjectRoutes } from './projects/routes.ts'
-import type { NewTask, TaskRepository } from './tasks/repository.ts'
+import type { TaskRepository } from './tasks/repository.ts'
+import type { TaskStateRepository } from './taskStates/repository.ts'
+import { registerTaskStateRoutes } from './taskStates/routes.ts'
 import type { TaskTypeRepository } from './taskTypes/repository.ts'
 import { registerTaskTypeRoutes } from './taskTypes/routes.ts'
 import type { UserRepository } from './users/repository.ts'
@@ -14,6 +16,7 @@ import { registerUserRoutes } from './users/routes.ts'
 type AppOptions = {
   projects: ProjectRepository
   tasks: TaskRepository
+  taskStates: TaskStateRepository
   taskTypes: TaskTypeRepository
   users: UserRepository
   sessions: SessionRepository
@@ -22,11 +25,20 @@ type AppOptions = {
 
 const taskSchema = {
   type: 'object',
-  required: ['id', 'projectId', 'typeId', 'title', 'description', 'createdAt'],
+  required: [
+    'id',
+    'projectId',
+    'typeId',
+    'stateId',
+    'title',
+    'description',
+    'createdAt',
+  ],
   properties: {
     id: { type: 'string' },
     projectId: { type: 'string' },
     typeId: { type: 'string' },
+    stateId: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
     createdAt: { type: 'string', format: 'date-time' },
@@ -40,6 +52,8 @@ const newTaskSchema = {
   properties: {
     projectId: { type: 'string', format: 'uuid' },
     typeId: { type: 'string', format: 'uuid' },
+    // Without it the task gets the default state of the project.
+    stateId: { type: 'string', format: 'uuid' },
     // \S: at least one character that is not whitespace.
     title: { type: 'string', maxLength: TITLE_MAX_LENGTH, pattern: '\\S' },
     description: {
@@ -50,6 +64,27 @@ const newTaskSchema = {
   },
 } as const
 
+type NewTaskBody = {
+  projectId: string
+  typeId: string
+  stateId?: string
+  title: string
+  description: string
+}
+
+const changedTaskSchema = {
+  type: 'object',
+  required: ['stateId'],
+  additionalProperties: false,
+  properties: { stateId: { type: 'string', format: 'uuid' } },
+} as const
+
+const taskParamsSchema = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string', format: 'uuid' } },
+} as const
+
 const taskQuerySchema = {
   type: 'object',
   properties: { projectId: { type: 'string', format: 'uuid' } },
@@ -58,6 +93,7 @@ const taskQuerySchema = {
 export function buildApp({
   projects,
   tasks,
+  taskStates,
   taskTypes,
   users,
   sessions,
@@ -87,6 +123,15 @@ export function buildApp({
   registerUserRoutes(app, users, sessions)
   registerProjectRoutes(app, projects)
   registerTaskTypeRoutes(app, taskTypes, projects)
+  registerTaskStateRoutes(app, taskStates, projects)
+
+  function unknownState() {
+    return httpError(
+      400,
+      'The project has no such task state.',
+      'unknown_state',
+    )
+  }
 
   // All tasks, or with ?projectId= the tasks of one project.
   app.get<{ Querystring: { projectId?: string } }>(
@@ -100,7 +145,7 @@ export function buildApp({
     (request) => tasks.list(request.query.projectId),
   )
 
-  app.post<{ Body: NewTask }>(
+  app.post<{ Body: NewTaskBody }>(
     '/api/tasks',
     { schema: { body: newTaskSchema, response: { 201: taskSchema } } },
     async (request, reply) => {
@@ -116,16 +161,61 @@ export function buildApp({
           'unknown_type',
         )
       }
+      const states = await taskStates.list(request.body.projectId)
+      const { stateId } = request.body
+      const state =
+        stateId === undefined
+          ? states.find((each) => each.isDefault)
+          : states.find((each) => each.id === stateId)
+      if (!state) {
+        if (stateId === undefined) {
+          // Every project has a default state; see ./taskStates/routes.ts.
+          throw new Error(`Project ${request.body.projectId} has no default`)
+        }
+        throw unknownState()
+      }
       const task = await tasks.create(
         {
           projectId: request.body.projectId,
           typeId: type.id,
+          stateId: state.id,
           title: request.body.title.trim(),
           description: request.body.description.trim(),
         },
         user.id,
       )
       return reply.status(201).send(task)
+    },
+  )
+
+  // Moves a task to another state of its project.
+  app.patch<{ Params: { id: string }; Body: { stateId: string } }>(
+    '/api/tasks/:id',
+    {
+      schema: {
+        params: taskParamsSchema,
+        body: changedTaskSchema,
+        response: { 200: taskSchema },
+      },
+    },
+    async (request) => {
+      const task = await tasks.find(request.params.id)
+      if (!task) {
+        throw httpError(404, 'There is no such task.')
+      }
+      const state = await taskStates.find(request.body.stateId)
+      if (!state || state.projectId !== task.projectId) {
+        throw unknownState()
+      }
+      const changed = await tasks.setState(
+        task.id,
+        state.id,
+        currentUser(request).id,
+      )
+      if (!changed) {
+        throw httpError(404, 'There is no such task.')
+      }
+      return changed
     },
   )
 

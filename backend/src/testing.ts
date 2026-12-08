@@ -9,6 +9,12 @@ import {
 import type { Project, ProjectRepository } from './projects/repository.ts'
 import type { Task, TaskRepository } from './tasks/repository.ts'
 import {
+  STARTER_TASK_STATES,
+  TaskStateInUseError,
+  TaskStateNameTakenError,
+} from './taskStates/repository.ts'
+import type { TaskState, TaskStateRepository } from './taskStates/repository.ts'
+import {
   STARTER_TASK_TYPE,
   TaskTypeInUseError,
   TaskTypeNameTakenError,
@@ -27,6 +33,7 @@ type StoredProject = Omit<Project, 'favorite'>
 
 export function memoryProjects(
   taskTypes: Pick<TaskTypeRepository, 'create'>,
+  taskStates: Pick<TaskStateRepository, 'create'>,
 ): ProjectRepository & {
   stored: StoredProject[]
   /** One "userId projectId" entry per favorite. */
@@ -70,6 +77,9 @@ export function memoryProjects(
       }
       stored.push(created)
       await taskTypes.create(created.id, STARTER_TASK_TYPE, actorId)
+      for (const state of STARTER_TASK_STATES) {
+        await taskStates.create(created.id, state, actorId)
+      }
       return { ...created, favorite: false }
     },
     async setDescription(projectId, description, actorId) {
@@ -108,6 +118,99 @@ export function memoryTasks(): TaskRepository & { stored: Task[] } {
       }
       stored.push(created)
       return created
+    },
+    async find(taskId) {
+      return stored.find((task) => task.id === taskId)
+    },
+    async setState(taskId, stateId, actorId) {
+      const task = stored.find((existing) => existing.id === taskId)
+      return task && Object.assign(task, { stateId, updatedBy: actorId })
+    },
+  }
+}
+
+type StoredTaskState = Omit<TaskState, 'taskCount'>
+
+const STATE_TYPE_ORDER = ['open', 'in_progress', 'done']
+
+export function memoryTaskStates(tasks: {
+  stored: Task[]
+}): TaskStateRepository & { stored: StoredTaskState[] } {
+  const stored: StoredTaskState[] = []
+  let created = 0
+  function counted(state: StoredTaskState) {
+    return {
+      ...state,
+      taskCount: tasks.stored.filter((task) => task.stateId === state.id)
+        .length,
+    }
+  }
+  function checkName(projectId: string, name: string, exceptId?: string) {
+    const taken = stored.some(
+      (existing) =>
+        existing.projectId === projectId &&
+        existing.id !== exceptId &&
+        existing.name.toLowerCase() === name.toLowerCase(),
+    )
+    if (taken) {
+      throw new TaskStateNameTakenError(name)
+    }
+  }
+  return {
+    stored,
+    async list(projectId) {
+      return stored
+        .filter((state) => !projectId || state.projectId === projectId)
+        .toSorted(
+          (a, b) =>
+            STATE_TYPE_ORDER.indexOf(a.type) -
+              STATE_TYPE_ORDER.indexOf(b.type) || a.name.localeCompare(b.name),
+        )
+        .map(counted)
+    },
+    async find(stateId) {
+      const state = stored.find((existing) => existing.id === stateId)
+      return state && counted(state)
+    },
+    async create(projectId, state, actorId) {
+      checkName(projectId, state.name)
+      const added = {
+        id: id(4, created++),
+        createdAt: NOW,
+        createdBy: actorId,
+        updatedAt: NOW,
+        updatedBy: actorId,
+        projectId,
+        isDefault: false,
+        ...state,
+      }
+      stored.push(added)
+      return counted(added)
+    },
+    async update(stateId, state, actorId) {
+      const existing = stored.find((each) => each.id === stateId)
+      if (!existing) {
+        return undefined
+      }
+      checkName(existing.projectId, state.name, stateId)
+      return counted(Object.assign(existing, state, { updatedBy: actorId }))
+    },
+    async setDefault(stateId, actorId) {
+      const state = stored.find((each) => each.id === stateId)
+      for (const each of stored) {
+        if (
+          each.projectId === state?.projectId &&
+          (each.isDefault || each === state)
+        ) {
+          Object.assign(each, { isDefault: each === state, updatedBy: actorId })
+        }
+      }
+    },
+    async delete(stateId) {
+      if (tasks.stored.some((task) => task.stateId === stateId)) {
+        throw new TaskStateInUseError(stateId)
+      }
+      stored.splice(0, stored.length, ...stored.filter((s) => s.id !== stateId))
     },
   }
 }
@@ -274,17 +377,19 @@ export function memorySessions(
 export function buildTestApp(overrides: { tasks?: TaskRepository } = {}) {
   const tasks = memoryTasks()
   const taskTypes = memoryTaskTypes(tasks)
-  const projects = memoryProjects(taskTypes)
+  const taskStates = memoryTaskStates(tasks)
+  const projects = memoryProjects(taskTypes, taskStates)
   const users = memoryUsers()
   const sessions = memorySessions(users)
   const app = buildApp({
     projects,
     tasks: overrides.tasks ?? tasks,
+    taskStates,
     taskTypes,
     users,
     sessions,
   })
-  return { app, projects, tasks, taskTypes, users, sessions }
+  return { app, projects, tasks, taskStates, taskTypes, users, sessions }
 }
 
 type TestApp = ReturnType<typeof buildTestApp>

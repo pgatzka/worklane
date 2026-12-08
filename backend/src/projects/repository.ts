@@ -1,7 +1,13 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { violatedUniqueConstraint } from '../db/errors.ts'
-import { projectFavorites, projects, taskTypes } from '../db/schema.ts'
+import {
+  projectFavorites,
+  projects,
+  taskStates,
+  taskTypes,
+} from '../db/schema.ts'
+import { STARTER_TASK_STATES } from '../taskStates/repository.ts'
 import { STARTER_TASK_TYPE } from '../taskTypes/repository.ts'
 
 /** A project as one user sees it: with whether it is their favorite. */
@@ -22,7 +28,8 @@ export type ProjectRepository = {
   /** Returns undefined when there is no such project. */
   find(id: string, userId: string): Promise<Project | undefined>
   /**
-   * Also gives the project its first task type, STARTER_TASK_TYPE.
+   * Also gives the project its first task type, STARTER_TASK_TYPE, and
+   * its first task states, STARTER_TASK_STATES.
    * actorId is the user who creates the project, or null for the system.
    * Throws ProjectKeyTakenError or ProjectNameTakenError when another
    * project has the key or the name; names are compared without case.
@@ -82,6 +89,13 @@ export function createProjectRepository(db: Database): ProjectRepository {
           await tx
             .insert(taskTypes)
             .values({ ...STARTER_TASK_TYPE, projectId: inserted.id, ...by })
+          await tx.insert(taskStates).values(
+            STARTER_TASK_STATES.map((state) => ({
+              ...state,
+              projectId: inserted.id,
+              ...by,
+            })),
+          )
           return inserted
         })
         return { ...created, favorite: false }

@@ -366,6 +366,8 @@ test('opens a project with its tasks', async () => {
         {
           id: 't1',
           projectId: 'p2',
+          typeId: 'y1',
+          stateId: 's1',
           title: 'Ship the beta',
           description: '',
           createdAt: '2026-12-08T10:00:00.000Z',

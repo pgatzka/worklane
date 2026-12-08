@@ -4,11 +4,14 @@ import {
   createTask,
   DESCRIPTION_MAX_LENGTH,
   listTasks,
+  moveTask,
   TITLE_MAX_LENGTH,
 } from './api.ts'
 import type { Task } from './api.ts'
 import { projectHref, projectSettingsHref } from '../projects/api.ts'
 import type { Project } from '../projects/api.ts'
+import { listTaskStates } from '../taskStates/api.ts'
+import type { TaskState } from '../taskStates/api.ts'
 import { listTaskTypes } from '../taskTypes/api.ts'
 import type { TaskType } from '../taskTypes/api.ts'
 import TaskTypeIcon from '../taskTypes/TaskTypeIcon.tsx'
@@ -25,6 +28,8 @@ type FormProps = BoardProps & {
   /** The task types of the projects; empty until typesReady. */
   types: TaskType[]
   typesReady: boolean
+  /** The task states of the projects, in order; empty until typesReady. */
+  states: TaskState[]
   onCreated: (task: Task) => void
 }
 
@@ -33,6 +38,7 @@ function CreateTaskForm({
   project,
   types,
   typesReady,
+  states,
   onCreated,
 }: FormProps) {
   // With a single project there is nothing to choose.
@@ -42,6 +48,7 @@ function CreateTaskForm({
   const [projectMissing, setProjectMissing] = useState(false)
   const [chosenTypeId, setChosenTypeId] = useState('')
   const [typeMissing, setTypeMissing] = useState(false)
+  const [chosenStateId, setChosenStateId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [titleMissing, setTitleMissing] = useState(false)
@@ -61,6 +68,13 @@ function CreateTaskForm({
     typeOptions.find((option) => option.id === chosenTypeId) ??
     (typeOptions.length === 1 ? typeOptions[0] : undefined)
   const noTypes = projectId !== '' && typesReady && typeOptions.length === 0
+
+  // A new task is in the default state of its project unless another one
+  // is chosen.
+  const stateOptions = states.filter((each) => each.projectId === projectId)
+  const state =
+    stateOptions.find((option) => option.id === chosenStateId) ??
+    stateOptions.find((option) => option.isDefault)
 
   let typePlaceholder = 'Choose a type'
   if (projectId === '') {
@@ -97,7 +111,13 @@ function CreateTaskForm({
     setFailed(false)
     try {
       onCreated(
-        await createTask({ projectId, typeId: type.id, title, description }),
+        await createTask({
+          projectId,
+          typeId: type.id,
+          stateId: state?.id,
+          title,
+          description,
+        }),
       )
       setTitle('')
       setDescription('')
@@ -187,6 +207,26 @@ function CreateTaskForm({
         )}
       </label>
       <label className="field">
+        <span className="field-label">State</span>
+        <select
+          className="input"
+          value={state?.id ?? ''}
+          disabled={stateOptions.length === 0}
+          onChange={(event) => setChosenStateId(event.target.value)}
+        >
+          {stateOptions.length === 0 && (
+            <option value="" disabled>
+              {projectId === '' ? 'Choose a project first' : 'Loading…'}
+            </option>
+          )}
+          {stateOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
         <span className="field-label">Title</span>
         <input
           ref={titleInput}
@@ -254,6 +294,8 @@ function TaskListSkeleton() {
 export function TaskBoard({ projects, project }: BoardProps) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [types, setTypes] = useState<TaskType[]>([])
+  const [states, setStates] = useState<TaskState[]>([])
+  const [moveFailed, setMoveFailed] = useState(false)
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading')
   const [attempt, setAttempt] = useState(0)
   const projectId = project?.id
@@ -262,11 +304,16 @@ export function TaskBoard({ projects, project }: BoardProps) {
 
   useEffect(() => {
     let ignore = false
-    Promise.all([listTasks(projectId), listTaskTypes(projectId)]).then(
-      ([loadedTasks, loadedTypes]) => {
+    Promise.all([
+      listTasks(projectId),
+      listTaskTypes(projectId),
+      listTaskStates(projectId),
+    ]).then(
+      ([loadedTasks, loadedTypes, loadedStates]) => {
         if (!ignore) {
           setTasks(loadedTasks)
           setTypes(loadedTypes)
+          setStates(loadedStates)
           setLoad('ready')
         }
       },
@@ -280,6 +327,26 @@ export function TaskBoard({ projects, project }: BoardProps) {
       ignore = true
     }
   }, [attempt, projectId])
+
+  // Shows the task in the new state at once, and in the old one again
+  // when the server does not take the change.
+  async function move(task: Task, stateId: string) {
+    function show(shownStateId: string) {
+      setTasks((current) =>
+        current.map((each) =>
+          each.id === task.id ? { ...each, stateId: shownStateId } : each,
+        ),
+      )
+    }
+    setMoveFailed(false)
+    show(stateId)
+    try {
+      await moveTask(task.id, stateId)
+    } catch {
+      show(task.stateId)
+      setMoveFailed(true)
+    }
+  }
 
   function retry() {
     setLoad('loading')
@@ -295,6 +362,7 @@ export function TaskBoard({ projects, project }: BoardProps) {
             project={project}
             types={types}
             typesReady={load === 'ready'}
+            states={states}
             onCreated={(task) => setTasks((current) => [task, ...current])}
           />
         ) : (
@@ -343,6 +411,16 @@ export function TaskBoard({ projects, project }: BoardProps) {
           </div>
         )}
 
+        {moveFailed && (
+          <div className="alert alert-danger" role="alert">
+            <span className="alert-title">Could not change the state</span>
+            <span>
+              The task is in the state it was in. Check your connection and try
+              again.
+            </span>
+          </div>
+        )}
+
         {load !== 'loading' && tasks.length > 0 && (
           <ul className="card tasks-list">
             {tasks.map((task) => {
@@ -350,6 +428,10 @@ export function TaskBoard({ projects, project }: BoardProps) {
                 ? undefined
                 : projectById.get(task.projectId)
               const type = typeById.get(task.typeId)
+              const taskStates = states.filter(
+                (each) => each.projectId === task.projectId,
+              )
+              const state = taskStates.find((each) => each.id === task.stateId)
               return (
                 <li key={task.id} className="tasks-item">
                   <div className="tasks-item-header">
@@ -357,14 +439,33 @@ export function TaskBoard({ projects, project }: BoardProps) {
                       {type && <TaskTypeIcon type={type} label={type.name} />}
                       <h3 className="tasks-item-title">{task.title}</h3>
                     </div>
-                    {taskProject && (
-                      <a
-                        className="tasks-item-project"
-                        href={projectHref(taskProject)}
-                      >
-                        {taskProject.name}
-                      </a>
-                    )}
+                    <div className="tasks-item-meta">
+                      {taskProject && (
+                        <a
+                          className="tasks-item-project"
+                          href={projectHref(taskProject)}
+                        >
+                          {taskProject.name}
+                        </a>
+                      )}
+                      {state && (
+                        <select
+                          className="input tasks-item-state"
+                          data-type={state.type}
+                          aria-label={`State of ${task.title}`}
+                          value={state.id}
+                          onChange={(event) =>
+                            void move(task, event.target.value)
+                          }
+                        >
+                          {taskStates.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   </div>
                   {task.description && (
                     <p className="tasks-item-description">{task.description}</p>

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { TaskType } from '../taskTypes/api.ts'
 import type { Project } from './api.ts'
@@ -218,7 +224,8 @@ test('offers a retry when the task types cannot be loaded', async () => {
   await screen.findByText('Could not load the task types')
 
   routes[LIST] = () => Response.json([task])
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  const types = screen.getByRole('region', { name: 'Task types' })
+  fireEvent.click(within(types).getByRole('button', { name: 'Try again' }))
 
   expect(await screen.findByText('Task')).toBeTruthy()
 })

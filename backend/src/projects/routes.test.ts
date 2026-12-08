@@ -65,6 +65,22 @@ test('gives a new project the task type Task', async () => {
   ])
 })
 
+test('gives a new project three task states, with Open as the default', async () => {
+  const api = buildTestApp()
+
+  await createProject(api, { key: 'WEB', name: 'Website' })
+
+  const by = {
+    projectId: api.projects.stored[0].id,
+    createdBy: api.users.stored[0].id,
+  }
+  expect(api.taskStates.stored).toMatchObject([
+    { ...by, name: 'Open', type: 'open', isDefault: true },
+    { ...by, name: 'In progress', type: 'in_progress', isDefault: false },
+    { ...by, name: 'Done', type: 'done', isDefault: false },
+  ])
+})
+
 test('records who created a project', async () => {
   const api = buildTestApp()
 

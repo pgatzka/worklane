@@ -64,6 +64,10 @@ export const TASK_TYPE_ICONS = [
 ] as const
 // The same colors as the icons of the accounts.
 export const TASK_TYPE_COLORS = AVATAR_COLORS
+export const TASK_STATE_NAME_MAX_LENGTH = 50
+// What a task state can stand for. Every state of a project is mapped to
+// one of these, in this order from not started to finished.
+export const TASK_STATE_TYPES = ['open', 'in_progress', 'done'] as const
 
 function quotedList(values: readonly string[]) {
   return sql.raw(values.map((value) => `'${value}'`).join(', '))
@@ -218,6 +222,48 @@ export const taskTypes = pgTable(
   ],
 )
 
+// The states a task of a project can be in, such as Open or In review.
+// The API keeps two more rules that a constraint cannot: every project has
+// a default state, and at least one state of the type done.
+export const taskStates = pgTable(
+  'task_states',
+  {
+    ...baseColumns,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    type: text({ enum: TASK_STATE_TYPES }).notNull(),
+    // true: new tasks of the project get this state.
+    isDefault: boolean('is_default').notNull().default(false),
+  },
+  (table) => [
+    // Within a project, names that differ only in case count as the same.
+    // Also the index for "the states of this project".
+    uniqueIndex('task_states_project_name_unique').on(
+      table.projectId,
+      sql`lower(${table.name})`,
+    ),
+    // A project has no more than one default state.
+    uniqueIndex('task_states_project_default_unique')
+      .on(table.projectId)
+      .where(sql`${table.isDefault}`),
+    // The API validates the same rules; these hold for every other writer.
+    check(
+      'task_states_name_length',
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(TASK_STATE_NAME_MAX_LENGTH))}`,
+    ),
+    check(
+      'task_states_type',
+      sql`${table.type} in (${quotedList(TASK_STATE_TYPES)})`,
+    ),
+    check(
+      'task_states_default_is_open',
+      sql`not ${table.isDefault} or ${table.type} = 'open'`,
+    ),
+  ],
+)
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -230,12 +276,18 @@ export const tasks = pgTable(
     typeId: uuid('type_id')
       .notNull()
       .references(() => taskTypes.id),
+    // A state of the same project; the API checks that. A state that
+    // tasks are in cannot be deleted.
+    stateId: uuid('state_id')
+      .notNull()
+      .references(() => taskStates.id),
     title: text().notNull(),
     description: text().notNull().default(''),
   },
   (table) => [
     index('tasks_project_id').on(table.projectId),
     index('tasks_type_id').on(table.typeId),
+    index('tasks_state_id').on(table.stateId),
     // The API validates the same limits; these hold for every other writer.
     check(
       'tasks_title_length',

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Project } from '../projects/api.ts'
+import type { TaskState } from '../taskStates/api.ts'
 import type { TaskType } from '../taskTypes/api.ts'
 import type { Task } from './api.ts'
 import TasksPage, { TaskBoard } from './TasksPage.tsx'
@@ -37,10 +38,29 @@ const bugOfWebsite: TaskType = {
 }
 const taskOfApp: TaskType = { ...taskOfWebsite, id: 't3', projectId: 'p2' }
 
+const openOfWebsite: TaskState = {
+  id: 's1',
+  projectId: 'p1',
+  name: 'Open',
+  type: 'open',
+  isDefault: true,
+  taskCount: 0,
+}
+const doneOfWebsite: TaskState = {
+  ...openOfWebsite,
+  id: 's2',
+  name: 'Done',
+  type: 'done',
+  isDefault: false,
+}
+const openOfApp: TaskState = { ...openOfWebsite, id: 's3', projectId: 'p2' }
+const doneOfApp: TaskState = { ...doneOfWebsite, id: 's4', projectId: 'p2' }
+
 const report: Task = {
   id: '1',
   projectId: 'p1',
   typeId: 't1',
+  stateId: 's1',
   title: 'Write the report',
   description: 'For the monthly review',
   createdAt: '2026-12-08T10:00:00.000Z',
@@ -51,22 +71,43 @@ type Reply = () => Response | Promise<Response>
 // The addresses that the tasks were loaded from since the last stubApi.
 let listed: string[] = []
 
+// What was sent to move tasks since the last stubApi, as "task stateId".
+let moved: string[] = []
+
 // Answers GET and POST /api/tasks and records what was posted. The task
-// types are those given, of whichever project they are asked for.
+// types and states are those given, of whichever project they are asked
+// for. `move` answers a PATCH of a task.
 function stubApi({
   list,
   create,
+  move,
   types = [taskOfWebsite, taskOfApp],
 }: {
   list: Reply
   create?: Reply
+  move?: Reply
   types?: TaskType[]
 }) {
   const posted: unknown[] = []
+  const states = [openOfWebsite, doneOfWebsite, openOfApp, doneOfApp]
   listed = []
+  moved = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') {
+        const { stateId } = JSON.parse(String(init.body))
+        moved.push(`${url.replace('/api/tasks/', '')} ${stateId}`)
+        return (move ?? (() => new Response(null, { status: 500 })))()
+      }
+      if (url.startsWith('/api/task-states')) {
+        const projectId = new URL(url, 'http://test').searchParams.get(
+          'projectId',
+        )
+        return Response.json(
+          states.filter((each) => !projectId || each.projectId === projectId),
+        )
+      }
       if (init?.method === 'POST') {
         posted.push(JSON.parse(String(init.body)))
         return (create ?? (() => new Response(null, { status: 500 })))()
@@ -132,6 +173,7 @@ test('creates a task, shows it and clears the form', async () => {
     {
       projectId: 'p1',
       typeId: 't1',
+      stateId: 's1',
       title: 'Write the report',
       description: 'For the monthly review',
     },
@@ -173,6 +215,7 @@ test('asks for a project when there are several to choose from', async () => {
     {
       projectId: 'p2',
       typeId: 't3',
+      stateId: 's3',
       title: 'Write the report',
       description: '',
     },
@@ -212,6 +255,7 @@ test('asks for a type when the project has several', async () => {
     {
       projectId: 'p1',
       typeId: 't2',
+      stateId: 's1',
       title: 'Write the report',
       description: '',
     },
@@ -256,6 +300,7 @@ test('shows only the tasks of a project and adds to it without asking', async ()
     {
       projectId: 'p2',
       typeId: 't3',
+      stateId: 's3',
       title: 'Write the report',
       description: '',
     },
@@ -303,4 +348,69 @@ test('offers a retry when the tasks cannot be loaded', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Write the report' }),
   ).toBeTruthy()
+})
+
+test('puts a new task into the default state unless another is chosen', async () => {
+  const posted = stubApi({
+    list: () => Response.json([]),
+    create: () => Response.json(report, { status: 201 }),
+  })
+  render(<TasksPage projects={[website]} />)
+  await screen.findByText('No tasks yet')
+  const state = screen.getByLabelText<HTMLSelectElement>('State')
+
+  expect(state.value).toBe('s1')
+  fillAndSubmit('First')
+  await screen.findByRole('heading', { name: 'Write the report' })
+  fireEvent.change(state, { target: { value: 's2' } })
+  fillAndSubmit('Second')
+
+  await vi.waitFor(() => expect(posted).toHaveLength(2))
+  expect(posted).toMatchObject([{ stateId: 's1' }, { stateId: 's2' }])
+})
+
+test('offers the states of the chosen project', async () => {
+  stubApi({ list: () => Response.json([]) })
+  render(<TasksPage projects={[website, app]} />)
+  await screen.findByText('No tasks yet')
+  const state = screen.getByLabelText<HTMLSelectElement>('State')
+
+  expect(state.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'p2' },
+  })
+
+  expect(state.value).toBe('s3')
+  expect([...state.options].map((option) => option.value)).toEqual(['s3', 's4'])
+})
+
+test('moves a task to the state that is chosen for it', async () => {
+  stubApi({
+    list: () => Response.json([report]),
+    move: () => Response.json({ ...report, stateId: 's2' }),
+  })
+  render(<TasksPage projects={[website]} />)
+  const state = await screen.findByLabelText<HTMLSelectElement>(
+    'State of Write the report',
+  )
+
+  expect(state.value).toBe('s1')
+  fireEvent.change(state, { target: { value: 's2' } })
+
+  expect(state.value).toBe('s2')
+  await vi.waitFor(() => expect(moved).toEqual(['1 s2']))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('shows the old state again when a task cannot be moved', async () => {
+  stubApi({ list: () => Response.json([report]) })
+  render(<TasksPage projects={[website]} />)
+  const state = await screen.findByLabelText<HTMLSelectElement>(
+    'State of Write the report',
+  )
+
+  fireEvent.change(state, { target: { value: 's2' } })
+
+  expect(await screen.findByText('Could not change the state')).toBeTruthy()
+  expect(state.value).toBe('s1')
 })

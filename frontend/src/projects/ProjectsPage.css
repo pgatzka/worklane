@@ -183,9 +183,9 @@
   gap: var(--space-3);
 }
 
-/* The heading of the task types, and at the other end the button that
-   adds one. */
-.types-header {
+/* The heading of a list of the settings, such as the task types, and at
+   the other end the button that adds to it. */
+.settings-header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -193,40 +193,40 @@
   gap: var(--space-3);
 }
 
-.types-header .btn svg,
-.types-item .btn svg {
+.settings-header .btn svg,
+.settings-item .btn svg {
   width: 1rem;
   height: 1rem;
 }
 
-.types-list {
+.settings-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.types-list.card {
+.settings-list.card {
   padding: 0;
 }
 
-.types-item,
-.types-item-form {
+.settings-item,
+.settings-item-form {
   border-bottom: 1px solid var(--border-muted);
 }
 
-.types-item:last-child,
-.types-item-form:last-child {
+.settings-item:last-child,
+.settings-item-form:last-child {
   border-bottom: 0;
 }
 
-.types-item {
+.settings-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
 }
 
-.types-item-name {
+.settings-item-name {
   flex: 1;
   min-width: 0;
   font-weight: var(--weight-medium);
@@ -234,15 +234,15 @@
   overflow-wrap: anywhere;
 }
 
-.types-item-count {
+.settings-item-count {
   flex-shrink: 0;
   margin-right: var(--space-2);
   font-size: var(--text-sm);
 }
 
-/* The form that adds or edits a type, in the place of its row. The inputs
+/* The form that adds or edits an entry, in the place of its row. The inputs
    keep a readable width in a list that fills the page. */
-.types-form {
+.settings-editor {
   --swatch-gap: var(--bg);
   display: flex;
   flex-direction: column;
@@ -252,19 +252,52 @@
 }
 
 /* The name beside the icon as it will look. */
-.types-form-name {
+.settings-editor-name {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
-.types-skeleton-icon {
+.settings-skeleton-icon {
   width: 1.5rem;
   height: 1.5rem;
   margin: var(--space-2) 0;
 }
 
-.types-skeleton-name {
+.settings-skeleton-name {
   width: 8rem;
   height: 1rem;
+}
+
+/* A task state: what it counts as, in a column of its own so that the
+   names line up, then the name. */
+.states-item-type {
+  flex-shrink: 0;
+  width: 6.5rem;
+}
+
+.states-item-default {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+
+.states-item-make-default {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+}
+
+.states-type-choice {
+  align-self: flex-start;
+}
+
+.states-type-choice button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 40rem) {
+  .states-item {
+    flex-wrap: wrap;
+  }
 }
