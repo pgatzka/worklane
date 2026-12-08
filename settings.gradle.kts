@@ -8,4 +8,4 @@ plugins {
 
 rootProject.name = "worklane"
 
-include("backend")
+include("backend", "frontend")

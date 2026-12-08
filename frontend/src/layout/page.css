@@ -1,0 +1,75 @@
+/* A page inside the shell. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* A page with little content keeps a readable width and sits in the
+   middle of the space beside the sidebar. The automatic margins center
+   it both ways, and a page taller than the screen still starts at the
+   top. */
+.page-narrow {
+  width: 100%;
+  max-width: 26rem;
+  margin: auto;
+}
+
+/* A page with a list and the form that adds to it. The list fills the
+   width; the form keeps a readable width beside it and stays in view
+   while the list scrolls. On a narrow screen the form is above the list. */
+.page-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.page-split-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Several lists beside one form. */
+.page-split-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+@media (min-width: 72rem) {
+  .page-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+    gap: var(--space-8);
+  }
+
+  .page-split-side {
+    position: sticky;
+    top: var(--space-8);
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+.page-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.page-section-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* A page that only says something. */
+.page-message {
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}

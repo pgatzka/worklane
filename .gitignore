@@ -7,4 +7,6 @@
 /build-logic/.kotlin/
 /build-logic/build/
 /build/
+/frontend/build/
 /frontend/dist/
+/frontend/src/api/generated/

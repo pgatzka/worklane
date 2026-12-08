@@ -1,0 +1,74 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter } from 'react-router'
+import type { RouteObject } from 'react-router'
+import { vi } from 'vitest'
+import type { ErrorCode, Me } from './api/types.ts'
+import App from './App.tsx'
+import { createQueryClient } from './queryClient.ts'
+import { routes as appRoutes } from './routes.tsx'
+
+export const anna: Me = {
+  key: 'key-anna',
+  username: 'anna',
+  avatarIcon: 'cat',
+  avatarColor: 'teal',
+  admin: false,
+  accountConsole: 'http://keycloak.test/account',
+}
+
+export type Call = { route: string; url: string; body: unknown }
+
+/** What the backend answers; a function can read the call or fail. */
+type Answer = unknown | ((call: Call) => unknown)
+
+export function refusal(status: number, code: ErrorCode) {
+  return new Response(JSON.stringify({ status, code, detail: code }), {
+    status,
+  })
+}
+
+/** Use as an answer: the request never reaches the server. */
+export function noAnswer() {
+  throw new TypeError('Failed to fetch')
+}
+
+/**
+ * Stands in for the backend. The answers are named by method and path, such
+ * as "GET /api/me"; they can be replaced during a test. Returns the calls.
+ */
+export function mockBackend(answers: Record<string, Answer>) {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, options: RequestInit = {}) => {
+      const route = `${options.method ?? 'GET'} ${url.split('?')[0]}`
+      const body: unknown =
+        typeof options.body === 'string' ? JSON.parse(options.body) : undefined
+      const call = { route, url, body }
+      calls.push(call)
+      if (!(route in answers)) {
+        return refusal(404, 'not_found')
+      }
+      const answer = answers[route]
+      const result: unknown = await (typeof answer === 'function'
+        ? (answer as (call: Call) => unknown)(call)
+        : answer)
+      return result instanceof Response
+        ? result.clone()
+        : new Response(result === undefined ? '' : JSON.stringify(result))
+    }),
+  )
+  return calls
+}
+
+/** Opens the app at an address, as the signed-in account. */
+export function openApp(address: string, routes: RouteObject[] = appRoutes) {
+  const router = createMemoryRouter(routes, { initialEntries: [address] })
+  render(<App queryClient={createQueryClient()} router={router} />)
+  return { router, user: userEvent.setup() }
+}
+
+export function heading(name: string) {
+  return screen.findByRole('heading', { level: 1, name })
+}

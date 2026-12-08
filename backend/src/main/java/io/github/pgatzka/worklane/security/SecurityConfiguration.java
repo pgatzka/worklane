@@ -42,7 +42,8 @@ class SecurityConfiguration {
                                             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) {
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/error", "/favicon.svg", "/actuator/health", SignInFailureHandler.PAGE).permitAll()
+                        .requestMatchers("/error", "/favicon.svg", "/assets/**", "/actuator/health",
+                                SignInFailureHandler.PAGE).permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(login -> login
                         // Straight to Keycloak, without a page of this app.
