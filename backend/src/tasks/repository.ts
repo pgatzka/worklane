@@ -7,6 +7,8 @@ export type Task = typeof tasks.$inferSelect
 export type NewTask = {
   /** Must be the id of an existing project. */
   projectId: string
+  /** Must be the id of a task type of that project. */
+  typeId: string
   title: string
   description: string
 }

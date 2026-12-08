@@ -60,13 +60,13 @@ function AvatarPicker({ user, onChanged }: Props) {
         </div>
       </div>
 
-      <fieldset className="avatar-options">
+      <fieldset className="options">
         <legend className="field-label">Icon</legend>
-        <div className="avatar-option-list">
+        <div className="option-list">
           {AVATAR_ICONS.map((icon) => (
             <label
               key={icon}
-              className="avatar-option"
+              className="option-tile"
               title={AVATAR_ICON_LABELS[icon]}
             >
               <input
@@ -82,13 +82,13 @@ function AvatarPicker({ user, onChanged }: Props) {
         </div>
       </fieldset>
 
-      <fieldset className="avatar-options">
+      <fieldset className="options">
         <legend className="field-label">Color</legend>
-        <div className="avatar-option-list">
+        <div className="option-list">
           {AVATAR_COLORS.map((color) => (
             <label
               key={color}
-              className="avatar-swatch"
+              className="option-swatch"
               data-color={color}
               title={AVATAR_COLOR_LABELS[color]}
             >

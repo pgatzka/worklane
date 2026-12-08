@@ -45,6 +45,25 @@ export const AVATAR_COLORS = [
   'red',
   'purple',
 ] as const
+export const TASK_TYPE_NAME_MAX_LENGTH = 50
+// What a task type can have as its icon. The frontend draws them, in
+// frontend/src/taskTypes/TaskTypeIcon.tsx; keep the two lists the same.
+export const TASK_TYPE_ICONS = [
+  'square-check',
+  'bug',
+  'bookmark',
+  'lightbulb',
+  'zap',
+  'flag',
+  'star',
+  'wrench',
+  'file-text',
+  'rocket',
+  'flask-conical',
+  'sparkles',
+] as const
+// The same colors as the icons of the accounts.
+export const TASK_TYPE_COLORS = AVATAR_COLORS
 
 function quotedList(values: readonly string[]) {
   return sql.raw(values.map((value) => `'${value}'`).join(', '))
@@ -164,6 +183,41 @@ export const projectFavorites = pgTable(
   ],
 )
 
+// The kinds of task a project has, such as Task or Bug.
+export const taskTypes = pgTable(
+  'task_types',
+  {
+    ...baseColumns,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    color: text({ enum: TASK_TYPE_COLORS }).notNull(),
+    icon: text({ enum: TASK_TYPE_ICONS }).notNull(),
+  },
+  (table) => [
+    // Within a project, names that differ only in case count as the same.
+    // Also the index for "the types of this project".
+    uniqueIndex('task_types_project_name_unique').on(
+      table.projectId,
+      sql`lower(${table.name})`,
+    ),
+    // The API validates the same rules; these hold for every other writer.
+    check(
+      'task_types_name_length',
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(TASK_TYPE_NAME_MAX_LENGTH))}`,
+    ),
+    check(
+      'task_types_color',
+      sql`${table.color} in (${quotedList(TASK_TYPE_COLORS)})`,
+    ),
+    check(
+      'task_types_icon',
+      sql`${table.icon} in (${quotedList(TASK_TYPE_ICONS)})`,
+    ),
+  ],
+)
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -171,11 +225,17 @@ export const tasks = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id),
+    // A type of the same project; the API checks that. A type that tasks
+    // use cannot be deleted.
+    typeId: uuid('type_id')
+      .notNull()
+      .references(() => taskTypes.id),
     title: text().notNull(),
     description: text().notNull().default(''),
   },
   (table) => [
     index('tasks_project_id').on(table.projectId),
+    index('tasks_type_id').on(table.typeId),
     // The API validates the same limits; these hold for every other writer.
     check(
       'tasks_title_length',

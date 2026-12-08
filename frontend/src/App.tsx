@@ -8,6 +8,7 @@ import AppShell from './layout/AppShell.tsx'
 import type { Page } from './layout/AppShell.tsx'
 import ProfilePage from './profile/ProfilePage.tsx'
 import ProjectPage from './projects/ProjectPage.tsx'
+import ProjectSettingsPage from './projects/ProjectSettingsPage.tsx'
 import ProjectsPage from './projects/ProjectsPage.tsx'
 import { useProjects } from './projects/useProjects.ts'
 import TasksPage from './tasks/TasksPage.tsx'
@@ -41,8 +42,15 @@ function Workspace({
   onSignOut,
   onUserChanged,
 }: WorkspaceProps) {
-  const { projects, load, favoriteFailed, retry, add, toggleFavorite } =
-    useProjects()
+  const {
+    projects,
+    load,
+    favoriteFailed,
+    retry,
+    add,
+    replace,
+    toggleFavorite,
+  } = useProjects()
 
   let page: Page = 'tasks'
   if (hash === '#users' && user.role === 'admin') {
@@ -54,8 +62,10 @@ function Workspace({
   } else if (hash.startsWith(PROJECT_HASH)) {
     page = 'project'
   }
-  const openProjectId =
-    page === 'project' ? hash.slice(PROJECT_HASH.length) : undefined
+  // #projects/<id> is the project, #projects/<id>/settings its settings.
+  const [openProjectId, projectView] =
+    page === 'project' ? hash.slice(PROJECT_HASH.length).split('/') : []
+  const openProject = projects.find((project) => project.id === openProjectId)
   const showsProjects =
     page === 'tasks' || page === 'projects' || page === 'project'
 
@@ -106,9 +116,12 @@ function Workspace({
           onToggleFavorite={toggleFavorite}
         />
       )}
-      {load === 'ready' && page === 'project' && (
+      {load === 'ready' && page === 'project' && projectView === 'settings' && (
+        <ProjectSettingsPage project={openProject} onChanged={replace} />
+      )}
+      {load === 'ready' && page === 'project' && projectView !== 'settings' && (
         <ProjectPage
-          project={projects.find((project) => project.id === openProjectId)}
+          project={openProject}
           projects={projects}
           onToggleFavorite={toggleFavorite}
         />

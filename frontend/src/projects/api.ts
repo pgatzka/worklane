@@ -22,12 +22,23 @@ export function projectHref(project: Pick<Project, 'id'>) {
   return `#projects/${project.id}`
 }
 
+export function projectSettingsHref(project: Pick<Project, 'id'>) {
+  return `#projects/${project.id}/settings`
+}
+
 export function listProjects(): Promise<Project[]> {
   return request('/api/projects')
 }
 
 export function createProject(project: NewProject): Promise<Project> {
   return request('/api/projects', { method: 'POST', body: project })
+}
+
+export function changeProject(
+  id: string,
+  change: Pick<Project, 'description'>,
+): Promise<Project> {
+  return request(`/api/projects/${id}`, { method: 'PATCH', body: change })
 }
 
 export function setProjectFavorite(

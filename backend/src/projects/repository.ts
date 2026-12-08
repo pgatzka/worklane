@@ -1,7 +1,8 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { violatedUniqueConstraint } from '../db/errors.ts'
-import { projectFavorites, projects } from '../db/schema.ts'
+import { projectFavorites, projects, taskTypes } from '../db/schema.ts'
+import { STARTER_TASK_TYPE } from '../taskTypes/repository.ts'
 
 /** A project as one user sees it: with whether it is their favorite. */
 export type Project = typeof projects.$inferSelect & { favorite: boolean }
@@ -21,11 +22,18 @@ export type ProjectRepository = {
   /** Returns undefined when there is no such project. */
   find(id: string, userId: string): Promise<Project | undefined>
   /**
+   * Also gives the project its first task type, STARTER_TASK_TYPE.
    * actorId is the user who creates the project, or null for the system.
    * Throws ProjectKeyTakenError or ProjectNameTakenError when another
    * project has the key or the name; names are compared without case.
    */
   create(project: NewProject, actorId: string | null): Promise<Project>
+  /** Changes an existing project. actorId is the user who changes it. */
+  setDescription(
+    id: string,
+    description: string,
+    actorId: string,
+  ): Promise<void>
   /**
    * Marks an existing project as a favorite of the user, or removes the
    * mark. Doing either twice changes nothing.
@@ -65,10 +73,17 @@ export function createProjectRepository(db: Database): ProjectRepository {
 
     async create(project, actorId) {
       try {
-        const [created] = await db
-          .insert(projects)
-          .values({ ...project, createdBy: actorId, updatedBy: actorId })
-          .returning()
+        const created = await db.transaction(async (tx) => {
+          const by = { createdBy: actorId, updatedBy: actorId }
+          const [inserted] = await tx
+            .insert(projects)
+            .values({ ...project, ...by })
+            .returning()
+          await tx
+            .insert(taskTypes)
+            .values({ ...STARTER_TASK_TYPE, projectId: inserted.id, ...by })
+          return inserted
+        })
         return { ...created, favorite: false }
       } catch (error) {
         // The names of the constraints are set in ../db/schema.ts.
@@ -81,6 +96,13 @@ export function createProjectRepository(db: Database): ProjectRepository {
         }
         throw error
       }
+    },
+
+    async setDescription(id, description, actorId) {
+      await db
+        .update(projects)
+        .set({ description, updatedBy: actorId })
+        .where(eq(projects.id, id))
     },
 
     async setFavorite(id, userId, favorite) {

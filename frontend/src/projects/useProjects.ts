@@ -46,6 +46,8 @@ export function useProjects() {
     projects,
     load,
     favoriteFailed,
+    /** Takes over a project that was changed on the server. */
+    replace,
 
     retry() {
       setLoad('loading')

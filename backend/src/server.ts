@@ -9,6 +9,7 @@ import {
 import { createDatabase } from './db/client.ts'
 import { createProjectRepository } from './projects/repository.ts'
 import { createTaskRepository } from './tasks/repository.ts'
+import { createTaskTypeRepository } from './taskTypes/repository.ts'
 import { createUserRepository } from './users/repository.ts'
 
 const server = loadServerConfig()
@@ -23,6 +24,7 @@ const app = buildApp({
   logger: true,
   projects: createProjectRepository(db),
   tasks: createTaskRepository(db),
+  taskTypes: createTaskTypeRepository(db),
   users,
   sessions: createSessionRepository(db),
 })

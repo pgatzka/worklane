@@ -345,6 +345,125 @@ textarea.input {
   background: var(--avatar-purple);
 }
 
+/* The icon of a task type on its color. */
+
+.type-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--on-avatar);
+}
+
+.type-icon svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* One of a few icons or colors: radio buttons drawn as tiles and as
+   swatches. A swatch takes its color from data-color. */
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.option-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The radio button covers its option invisibly, so the option is clicked
+   and focused like any radio button. */
+.option-tile,
+.option-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    box-shadow var(--transition),
+    color var(--transition);
+}
+
+.option-tile input,
+.option-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.option-tile:has(input:focus-visible),
+.option-swatch:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.option-tile {
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.option-tile svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.option-tile:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.option-tile:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in oklch, var(--primary) 14%, transparent);
+  color: var(--text);
+}
+
+.option-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+}
+
+/* A ring in the color of the surface separates the swatch from its
+   outline. Set --swatch-gap where the surface is not a raised card. */
+.option-swatch:hover {
+  box-shadow:
+    0 0 0 2px var(--swatch-gap, var(--bg-light)),
+    0 0 0 4px var(--border);
+}
+
+.option-swatch:has(input:checked) {
+  box-shadow:
+    0 0 0 2px var(--swatch-gap, var(--bg-light)),
+    0 0 0 4px var(--primary);
+}
+
 /* Table */
 
 .table-wrap {

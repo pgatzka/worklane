@@ -6,12 +6,15 @@ import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
 import type { ProjectRepository } from './projects/repository.ts'
 import { registerProjectRoutes } from './projects/routes.ts'
 import type { NewTask, TaskRepository } from './tasks/repository.ts'
+import type { TaskTypeRepository } from './taskTypes/repository.ts'
+import { registerTaskTypeRoutes } from './taskTypes/routes.ts'
 import type { UserRepository } from './users/repository.ts'
 import { registerUserRoutes } from './users/routes.ts'
 
 type AppOptions = {
   projects: ProjectRepository
   tasks: TaskRepository
+  taskTypes: TaskTypeRepository
   users: UserRepository
   sessions: SessionRepository
   logger?: FastifyServerOptions['logger']
@@ -19,10 +22,11 @@ type AppOptions = {
 
 const taskSchema = {
   type: 'object',
-  required: ['id', 'projectId', 'title', 'description', 'createdAt'],
+  required: ['id', 'projectId', 'typeId', 'title', 'description', 'createdAt'],
   properties: {
     id: { type: 'string' },
     projectId: { type: 'string' },
+    typeId: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
     createdAt: { type: 'string', format: 'date-time' },
@@ -31,10 +35,11 @@ const taskSchema = {
 
 const newTaskSchema = {
   type: 'object',
-  required: ['projectId', 'title'],
+  required: ['projectId', 'typeId', 'title'],
   additionalProperties: false,
   properties: {
     projectId: { type: 'string', format: 'uuid' },
+    typeId: { type: 'string', format: 'uuid' },
     // \S: at least one character that is not whitespace.
     title: { type: 'string', maxLength: TITLE_MAX_LENGTH, pattern: '\\S' },
     description: {
@@ -53,6 +58,7 @@ const taskQuerySchema = {
 export function buildApp({
   projects,
   tasks,
+  taskTypes,
   users,
   sessions,
   logger = false,
@@ -80,6 +86,7 @@ export function buildApp({
   registerAuth(app, { users, sessions })
   registerUserRoutes(app, users, sessions)
   registerProjectRoutes(app, projects)
+  registerTaskTypeRoutes(app, taskTypes, projects)
 
   // All tasks, or with ?projectId= the tasks of one project.
   app.get<{ Querystring: { projectId?: string } }>(
@@ -101,9 +108,18 @@ export function buildApp({
       if (!(await projects.find(request.body.projectId, user.id))) {
         throw httpError(400, 'There is no such project.', 'unknown_project')
       }
+      const type = await taskTypes.find(request.body.typeId)
+      if (!type || type.projectId !== request.body.projectId) {
+        throw httpError(
+          400,
+          'The project has no such task type.',
+          'unknown_type',
+        )
+      }
       const task = await tasks.create(
         {
           projectId: request.body.projectId,
+          typeId: type.id,
           title: request.body.title.trim(),
           description: request.body.description.trim(),
         },

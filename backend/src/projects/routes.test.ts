@@ -49,6 +49,22 @@ test('creates a project and returns it', async () => {
   })
 })
 
+test('gives a new project the task type Task', async () => {
+  const api = buildTestApp()
+
+  await createProject(api, { key: 'WEB', name: 'Website' })
+
+  expect(api.taskTypes.stored).toMatchObject([
+    {
+      projectId: api.projects.stored[0].id,
+      name: 'Task',
+      color: 'blue',
+      icon: 'square-check',
+      createdBy: api.users.stored[0].id,
+    },
+  ])
+})
+
 test('records who created a project', async () => {
   const api = buildTestApp()
 
@@ -132,6 +148,65 @@ test('lists the projects by name', async () => {
   const projects = await listProjects(api, await signedIn(api))
 
   expect(projects.map((project) => project.name)).toEqual(['App', 'Website'])
+})
+
+function patch(api: TestApp, url: string, headers: Headers, payload: object) {
+  return api.app.inject({ method: 'PATCH', url, headers, payload })
+}
+
+test('changes the description of a project', async () => {
+  const api = buildTestApp()
+  const project = await addProject(api)
+  const headers = await signedIn(api)
+
+  const response = await patch(api, `/api/projects/${project.id}`, headers, {
+    description: '  The relaunch ',
+  })
+
+  expect(response.statusCode).toBe(200)
+  expect(response.json()).toMatchObject({
+    id: project.id,
+    name: 'Website',
+    description: 'The relaunch',
+  })
+  expect(api.projects.stored[0]).toMatchObject({
+    description: 'The relaunch',
+    updatedBy: api.users.stored[0].id,
+  })
+})
+
+test.each([
+  ['a description that is too long', { description: 'x'.repeat(5001) }],
+  ['no description', {}],
+])('does not change a project with %s', async (_name, payload) => {
+  const api = buildTestApp()
+  const project = await addProject(api)
+
+  const response = await patch(
+    api,
+    `/api/projects/${project.id}`,
+    await signedIn(api),
+    payload,
+  )
+
+  expect(response.statusCode).toBe(400)
+  expect(api.projects.stored[0]).toMatchObject({
+    name: 'Website',
+    description: '',
+  })
+})
+
+test('answers 404 when the project to change does not exist', async () => {
+  const api = buildTestApp()
+
+  const response = await patch(
+    api,
+    `/api/projects/${UNKNOWN_ID}`,
+    await signedIn(api),
+    { description: 'Ok' },
+  )
+
+  expect(response.statusCode).toBe(404)
 })
 
 test('marks a project as a favorite of the account only', async () => {

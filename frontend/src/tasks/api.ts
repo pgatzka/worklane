@@ -4,12 +4,17 @@ export type Task = {
   id: string
   /** Every task belongs to one project. */
   projectId: string
+  /** The id of a task type of that project. */
+  typeId: string
   title: string
   description: string
   createdAt: string
 }
 
-export type NewTask = Pick<Task, 'projectId' | 'title' | 'description'>
+export type NewTask = Pick<
+  Task,
+  'projectId' | 'typeId' | 'title' | 'description'
+>
 
 // The backend enforces the same limits.
 export const TITLE_MAX_LENGTH = 200

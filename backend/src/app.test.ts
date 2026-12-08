@@ -7,14 +7,22 @@ type TestApp = ReturnType<typeof buildTestApp>
 const UNKNOWN_ID = '99999999-0000-4000-8000-000000000000'
 
 // Puts the task into the first project, which is added when there is none,
-// unless the payload names a project itself.
-async function createTask(api: TestApp, payload: object) {
+// unless the payload names a project itself. The task gets the starter
+// type of its project unless the payload names a type.
+async function createTask(
+  api: TestApp,
+  payload: { projectId?: string; [field: string]: unknown },
+) {
   const headers = await signedIn(api)
   const [project = await addProject(api)] = api.projects.stored
+  const projectId = payload.projectId ?? project.id
+  const type =
+    api.taskTypes.stored.find((each) => each.projectId === projectId) ??
+    api.taskTypes.stored[0]
   return api.app.inject({
     method: 'POST',
     url: '/api/tasks',
-    payload: { projectId: project.id, ...payload },
+    payload: { projectId: project.id, typeId: type.id, ...payload },
     headers,
   })
 }
@@ -31,6 +39,7 @@ test('creates a task and returns it', async () => {
   expect(response.json()).toEqual({
     id: '00000000-0000-4000-8000-000000000000',
     projectId: '00000002-0000-4000-8000-000000000000',
+    typeId: '00000003-0000-4000-8000-000000000000',
     title: 'Write the report',
     description: 'For the monthly review',
     createdAt: '2026-12-08T10:00:00.000Z',
@@ -124,6 +133,8 @@ test.each([
   ['a missing project', { title: 'Ok', projectId: undefined }],
   ['a project that does not exist', { title: 'Ok', projectId: UNKNOWN_ID }],
   ['a project id that is not an id', { title: 'Ok', projectId: 'website' }],
+  ['a missing type', { title: 'Ok', typeId: undefined }],
+  ['a type that does not exist', { title: 'Ok', typeId: UNKNOWN_ID }],
 ])('rejects %s', async (_name, payload) => {
   const api = buildTestApp()
   const { tasks } = api
@@ -132,6 +143,23 @@ test.each([
 
   expect(response.statusCode).toBe(400)
   expect(tasks.stored).toEqual([])
+})
+
+test('rejects a type of another project', async () => {
+  const api = buildTestApp()
+  const website = await addProject(api, 'Website')
+  await addProject(api, 'App')
+  const [, typeOfApp] = api.taskTypes.stored
+
+  const response = await createTask(api, {
+    title: 'Ok',
+    projectId: website.id,
+    typeId: typeOfApp.id,
+  })
+
+  expect(response.statusCode).toBe(400)
+  expect(response.json().code).toBe('unknown_type')
+  expect(api.tasks.stored).toEqual([])
 })
 
 test('does not send database error details to the client', async () => {

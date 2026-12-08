@@ -8,6 +8,12 @@ import {
 } from './projects/repository.ts'
 import type { Project, ProjectRepository } from './projects/repository.ts'
 import type { Task, TaskRepository } from './tasks/repository.ts'
+import {
+  STARTER_TASK_TYPE,
+  TaskTypeInUseError,
+  TaskTypeNameTakenError,
+} from './taskTypes/repository.ts'
+import type { TaskType, TaskTypeRepository } from './taskTypes/repository.ts'
 import { UsernameTakenError } from './users/repository.ts'
 import type { Role, User, UserRepository } from './users/repository.ts'
 
@@ -19,7 +25,9 @@ function id(prefix: number, index: number) {
 
 type StoredProject = Omit<Project, 'favorite'>
 
-export function memoryProjects(): ProjectRepository & {
+export function memoryProjects(
+  taskTypes: Pick<TaskTypeRepository, 'create'>,
+): ProjectRepository & {
   stored: StoredProject[]
   /** One "userId projectId" entry per favorite. */
   favorites: Set<string>
@@ -61,7 +69,14 @@ export function memoryProjects(): ProjectRepository & {
         ...project,
       }
       stored.push(created)
+      await taskTypes.create(created.id, STARTER_TASK_TYPE, actorId)
       return { ...created, favorite: false }
+    },
+    async setDescription(projectId, description, actorId) {
+      const project = stored.find((existing) => existing.id === projectId)
+      if (project) {
+        Object.assign(project, { description, updatedBy: actorId })
+      }
     },
     async setFavorite(projectId, userId, favorite) {
       if (favorite) {
@@ -93,6 +108,73 @@ export function memoryTasks(): TaskRepository & { stored: Task[] } {
       }
       stored.push(created)
       return created
+    },
+  }
+}
+
+type StoredTaskType = Omit<TaskType, 'taskCount'>
+
+export function memoryTaskTypes(tasks: {
+  stored: Task[]
+}): TaskTypeRepository & { stored: StoredTaskType[] } {
+  const stored: StoredTaskType[] = []
+  let created = 0
+  function counted(type: StoredTaskType) {
+    return {
+      ...type,
+      taskCount: tasks.stored.filter((task) => task.typeId === type.id).length,
+    }
+  }
+  function checkName(projectId: string, name: string, exceptId?: string) {
+    const taken = stored.some(
+      (existing) =>
+        existing.projectId === projectId &&
+        existing.id !== exceptId &&
+        existing.name.toLowerCase() === name.toLowerCase(),
+    )
+    if (taken) {
+      throw new TaskTypeNameTakenError(name)
+    }
+  }
+  return {
+    stored,
+    async list(projectId) {
+      return stored
+        .filter((type) => !projectId || type.projectId === projectId)
+        .toSorted((a, b) => a.name.localeCompare(b.name))
+        .map(counted)
+    },
+    async find(typeId) {
+      const type = stored.find((existing) => existing.id === typeId)
+      return type && counted(type)
+    },
+    async create(projectId, type, actorId) {
+      checkName(projectId, type.name)
+      const added = {
+        id: id(3, created++),
+        createdAt: NOW,
+        createdBy: actorId,
+        updatedAt: NOW,
+        updatedBy: actorId,
+        projectId,
+        ...type,
+      }
+      stored.push(added)
+      return counted(added)
+    },
+    async update(typeId, type, actorId) {
+      const existing = stored.find((each) => each.id === typeId)
+      if (!existing) {
+        return undefined
+      }
+      checkName(existing.projectId, type.name, typeId)
+      return counted(Object.assign(existing, type, { updatedBy: actorId }))
+    },
+    async delete(typeId) {
+      if (tasks.stored.some((task) => task.typeId === typeId)) {
+        throw new TaskTypeInUseError(typeId)
+      }
+      stored.splice(0, stored.length, ...stored.filter((t) => t.id !== typeId))
     },
   }
 }
@@ -190,17 +272,19 @@ export function memorySessions(
 
 /** An app on in-memory repositories, which the tests can inspect. */
 export function buildTestApp(overrides: { tasks?: TaskRepository } = {}) {
-  const projects = memoryProjects()
   const tasks = memoryTasks()
+  const taskTypes = memoryTaskTypes(tasks)
+  const projects = memoryProjects(taskTypes)
   const users = memoryUsers()
   const sessions = memorySessions(users)
   const app = buildApp({
     projects,
     tasks: overrides.tasks ?? tasks,
+    taskTypes,
     users,
     sessions,
   })
-  return { app, projects, tasks, users, sessions }
+  return { app, projects, tasks, taskTypes, users, sessions }
 }
 
 type TestApp = ReturnType<typeof buildTestApp>

@@ -47,6 +47,15 @@ const newProjectSchema = {
   },
 } as const
 
+const changedProjectSchema = {
+  type: 'object',
+  required: ['description'],
+  additionalProperties: false,
+  properties: {
+    description: { type: 'string', maxLength: DESCRIPTION_MAX_LENGTH },
+  },
+} as const
+
 const projectParamsSchema = {
   type: 'object',
   required: ['id'],
@@ -88,6 +97,27 @@ export function registerProjectRoutes(
         }
         throw error
       }
+    },
+  )
+
+  app.patch<ProjectParams & { Body: { description: string } }>(
+    '/api/projects/:id',
+    {
+      schema: {
+        params: projectParamsSchema,
+        body: changedProjectSchema,
+        response: { 200: projectSchema },
+      },
+    },
+    async (request) => {
+      const userId = currentUser(request).id
+      const project = await projects.find(request.params.id, userId)
+      if (!project) {
+        throw httpError(404, 'There is no such project.')
+      }
+      const description = request.body.description.trim()
+      await projects.setDescription(project.id, description, userId)
+      return { ...project, description }
     },
   )
 

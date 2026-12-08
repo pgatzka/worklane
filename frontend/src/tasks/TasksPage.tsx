@@ -7,8 +7,11 @@ import {
   TITLE_MAX_LENGTH,
 } from './api.ts'
 import type { Task } from './api.ts'
-import { projectHref } from '../projects/api.ts'
+import { projectHref, projectSettingsHref } from '../projects/api.ts'
 import type { Project } from '../projects/api.ts'
+import { listTaskTypes } from '../taskTypes/api.ts'
+import type { TaskType } from '../taskTypes/api.ts'
+import TaskTypeIcon from '../taskTypes/TaskTypeIcon.tsx'
 import './TasksPage.css'
 
 type BoardProps = {
@@ -18,35 +21,71 @@ type BoardProps = {
   project?: Project
 }
 
+type FormProps = BoardProps & {
+  /** The task types of the projects; empty until typesReady. */
+  types: TaskType[]
+  typesReady: boolean
+  onCreated: (task: Task) => void
+}
+
 function CreateTaskForm({
   projects,
   project,
+  types,
+  typesReady,
   onCreated,
-}: BoardProps & { onCreated: (task: Task) => void }) {
+}: FormProps) {
   // With a single project there is nothing to choose.
   const [projectId, setProjectId] = useState(
     project?.id ?? (projects.length === 1 ? projects[0].id : ''),
   )
   const [projectMissing, setProjectMissing] = useState(false)
+  const [chosenTypeId, setChosenTypeId] = useState('')
+  const [typeMissing, setTypeMissing] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [titleMissing, setTitleMissing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const projectSelect = useRef<HTMLSelectElement>(null)
+  const typeSelect = useRef<HTMLSelectElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
   const projectErrorId = useId()
+  const typeErrorId = useId()
   const titleErrorId = useId()
+
+  // The types to choose from are those of the chosen project. With a
+  // single one there is nothing to choose.
+  const typeOptions = types.filter((type) => type.projectId === projectId)
+  const type =
+    typeOptions.find((option) => option.id === chosenTypeId) ??
+    (typeOptions.length === 1 ? typeOptions[0] : undefined)
+  const noTypes = projectId !== '' && typesReady && typeOptions.length === 0
+
+  let typePlaceholder = 'Choose a type'
+  if (projectId === '') {
+    typePlaceholder = 'Choose a project first'
+  } else if (!typesReady) {
+    typePlaceholder = 'Loading…'
+  } else if (noTypes) {
+    typePlaceholder = 'No types'
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const noProject = projectId === ''
+    const noType = !noProject && !type
     const noTitle = title.trim() === ''
     setProjectMissing(noProject)
+    setTypeMissing(noType)
     setTitleMissing(noTitle)
     if (noProject) {
       projectSelect.current?.focus()
+      return
+    }
+    if (!type) {
+      typeSelect.current?.focus()
       return
     }
     if (noTitle) {
@@ -57,7 +96,9 @@ function CreateTaskForm({
     setSaving(true)
     setFailed(false)
     try {
-      onCreated(await createTask({ projectId, title, description }))
+      onCreated(
+        await createTask({ projectId, typeId: type.id, title, description }),
+      )
       setTitle('')
       setDescription('')
     } catch {
@@ -87,6 +128,7 @@ function CreateTaskForm({
             onChange={(event) => {
               setProjectId(event.target.value)
               setProjectMissing(false)
+              setTypeMissing(false)
             }}
           >
             <option value="" disabled>
@@ -105,6 +147,45 @@ function CreateTaskForm({
           )}
         </label>
       )}
+      <label className="field">
+        <span className="field-label">Type</span>
+        <select
+          ref={typeSelect}
+          className="input"
+          value={type?.id ?? ''}
+          disabled={typeOptions.length === 0}
+          aria-invalid={typeMissing}
+          aria-describedby={typeMissing || noTypes ? typeErrorId : undefined}
+          onChange={(event) => {
+            setChosenTypeId(event.target.value)
+            setTypeMissing(false)
+          }}
+        >
+          <option value="" disabled>
+            {typePlaceholder}
+          </option>
+          {typeOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+        {noTypes ? (
+          <span id={typeErrorId} className="field-hint">
+            This project has no task types yet.{' '}
+            <a href={projectSettingsHref({ id: projectId })}>
+              Add one in its settings
+            </a>
+            .
+          </span>
+        ) : (
+          typeMissing && (
+            <span id={typeErrorId} className="field-error">
+              Choose a type.
+            </span>
+          )
+        )}
+      </label>
       <label className="field">
         <span className="field-label">Title</span>
         <input
@@ -144,7 +225,11 @@ function CreateTaskForm({
         </div>
       )}
       <div className="tasks-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={saving || noTypes}
+        >
           {saving ? 'Creating…' : 'Create task'}
         </button>
       </div>
@@ -168,17 +253,20 @@ function TaskListSkeleton() {
 /** The form that creates a task beside the list of tasks. */
 export function TaskBoard({ projects, project }: BoardProps) {
   const [tasks, setTasks] = useState<Task[]>([])
+  const [types, setTypes] = useState<TaskType[]>([])
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading')
   const [attempt, setAttempt] = useState(0)
   const projectId = project?.id
   const projectById = new Map(projects.map((each) => [each.id, each]))
+  const typeById = new Map(types.map((each) => [each.id, each]))
 
   useEffect(() => {
     let ignore = false
-    listTasks(projectId).then(
-      (loaded) => {
+    Promise.all([listTasks(projectId), listTaskTypes(projectId)]).then(
+      ([loadedTasks, loadedTypes]) => {
         if (!ignore) {
-          setTasks(loaded)
+          setTasks(loadedTasks)
+          setTypes(loadedTypes)
           setLoad('ready')
         }
       },
@@ -205,6 +293,8 @@ export function TaskBoard({ projects, project }: BoardProps) {
           <CreateTaskForm
             projects={projects}
             project={project}
+            types={types}
+            typesReady={load === 'ready'}
             onCreated={(task) => setTasks((current) => [task, ...current])}
           />
         ) : (
@@ -259,10 +349,14 @@ export function TaskBoard({ projects, project }: BoardProps) {
               const taskProject = project
                 ? undefined
                 : projectById.get(task.projectId)
+              const type = typeById.get(task.typeId)
               return (
                 <li key={task.id} className="tasks-item">
                   <div className="tasks-item-header">
-                    <h3 className="tasks-item-title">{task.title}</h3>
+                    <div className="tasks-item-heading">
+                      {type && <TaskTypeIcon type={type} label={type.name} />}
+                      <h3 className="tasks-item-title">{task.title}</h3>
+                    </div>
                     {taskProject && (
                       <a
                         className="tasks-item-project"
