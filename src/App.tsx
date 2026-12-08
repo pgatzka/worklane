@@ -1,5 +1,7 @@
+import ThemePreview from './ThemePreview.tsx'
+
 function App() {
-  return <h1>Hello, world!</h1>
+  return <ThemePreview />
 }
 
 export default App

@@ -4,10 +4,10 @@ import App from './App.tsx'
 
 afterEach(cleanup)
 
-test('renders the hello world heading', () => {
+test('renders the theme preview page', () => {
   render(<App />)
 
-  const heading = screen.getByRole('heading', { name: 'Hello, world!' })
+  const heading = screen.getByRole('heading', { name: 'Theme preview' })
 
   expect(heading.tagName).toBe('H1')
 })

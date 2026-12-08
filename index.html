@@ -5,6 +5,16 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>worklane</title>
+    <script>
+      // Apply the stored theme before the first paint. Dark is the default.
+      try {
+        if (localStorage.getItem('worklane-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+        }
+      } catch {
+        // Storage is blocked; stay on the default theme.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

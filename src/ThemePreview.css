@@ -1,0 +1,241 @@
+/* Layout of the preview page only. Reusable styles live in src/theme. */
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: clamp(var(--space-4), 4vw, var(--space-12));
+}
+
+.preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.preview-header h1 {
+  margin-bottom: var(--space-2);
+}
+
+.preview-brand {
+  margin-bottom: var(--space-2);
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.preview-section-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-5);
+}
+
+.preview-grid-wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+
+.preview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Swatches */
+
+.swatches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swatches li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.swatch {
+  width: 2.5rem;
+  height: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* Type scale */
+
+.type-scale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.type-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Statistics */
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stat-value {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value-danger {
+  color: var(--danger);
+}
+
+/* Task table */
+
+.preview-flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.preview-task-title {
+  font-weight: var(--weight-medium);
+}
+
+.preview-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.priority svg {
+  fill: currentColor;
+}
+
+.priority-urgent {
+  color: var(--danger);
+}
+
+/* Board */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.board-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.board-column-title {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) 0;
+  font-size: var(--text-base);
+}
+
+.board-column-title .muted {
+  font-weight: var(--weight-regular);
+}
+
+.board-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  white-space: normal;
+  transition:
+    background-color var(--transition),
+    box-shadow var(--transition);
+}
+
+.board-card:hover {
+  background: var(--bg-hover);
+  box-shadow: var(--shadow-m);
+}
+
+.board-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.board-card-meta .avatar {
+  margin-left: auto;
+}
+
+/* Form */
+
+.preview-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.preview-form-full {
+  grid-column: 1 / -1;
+}
+
+.preview-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

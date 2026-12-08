@@ -1,0 +1,116 @@
+/*
+ * Design tokens. Components use only these variables, never raw values.
+ * Dark is the default theme; light is switched on with data-theme="light"
+ * on the root element. Token names describe the role, so they hold in
+ * both themes: --bg-dark is always the lowest surface, --bg-light the
+ * highest.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Typography */
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', monospace;
+  --text-sm: 0.75rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --leading: 1.5;
+  --leading-tight: 1.25;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 600;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+
+  /* Shape and motion */
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+  --control-height: 2.25rem;
+  --transition: 150ms ease;
+
+  /* Surfaces, lowest to highest */
+  --bg-dark: oklch(0.16 0.012 260);
+  --bg: oklch(0.2 0.012 260);
+  --bg-light: oklch(0.25 0.014 260);
+  --bg-hover: oklch(0.29 0.014 260);
+
+  /* Text */
+  --text: oklch(0.95 0.005 260);
+  --text-muted: oklch(0.72 0.012 260);
+
+  /* Lines */
+  --border: oklch(0.38 0.012 260);
+  --border-muted: oklch(0.29 0.012 260);
+  --highlight: oklch(1 0 0 / 0.07);
+
+  /* Accent: the primary action and whatever is switched on */
+  --primary: oklch(0.7 0.15 255);
+  --primary-hover: oklch(0.76 0.14 255);
+  --on-primary: oklch(0.16 0.03 260);
+
+  /* States */
+  --success: oklch(0.76 0.15 150);
+  --warning: oklch(0.82 0.14 80);
+  --danger: oklch(0.72 0.17 25);
+  --danger-hover: oklch(0.77 0.16 25);
+  --on-danger: oklch(0.16 0.03 25);
+
+  /* Depth */
+  --shadow-s:
+    inset 0 1px 0 var(--highlight), 0 1px 2px oklch(0 0 0 / 0.4),
+    0 2px 4px oklch(0 0 0 / 0.2);
+  --shadow-m:
+    inset 0 1px 0 var(--highlight), 0 4px 8px oklch(0 0 0 / 0.4),
+    0 8px 20px oklch(0 0 0 / 0.25);
+  --shadow-sunken:
+    inset 0 1px 2px oklch(0 0 0 / 0.4), inset 0 -1px 0 oklch(1 0 0 / 0.05);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-dark: oklch(0.945 0.006 260);
+  --bg: oklch(0.975 0.004 260);
+  --bg-light: oklch(1 0 0);
+  --bg-hover: oklch(0.925 0.008 260);
+
+  --text: oklch(0.22 0.015 260);
+  --text-muted: oklch(0.46 0.015 260);
+
+  --border: oklch(0.8 0.01 260);
+  --border-muted: oklch(0.89 0.008 260);
+  --highlight: oklch(1 0 0 / 0.9);
+
+  --primary: oklch(0.5 0.18 255);
+  --primary-hover: oklch(0.44 0.18 255);
+  --on-primary: oklch(1 0 0);
+
+  --success: oklch(0.5 0.14 150);
+  --warning: oklch(0.55 0.13 70);
+  --danger: oklch(0.54 0.2 25);
+  --danger-hover: oklch(0.48 0.2 25);
+  --on-danger: oklch(1 0 0);
+
+  --shadow-s:
+    inset 0 1px 0 var(--highlight), 0 1px 2px oklch(0.2 0.02 260 / 0.12),
+    0 2px 4px oklch(0.2 0.02 260 / 0.06);
+  --shadow-m:
+    inset 0 1px 0 var(--highlight), 0 4px 8px oklch(0.2 0.02 260 / 0.12),
+    0 8px 20px oklch(0.2 0.02 260 / 0.08);
+  --shadow-sunken:
+    inset 0 1px 2px oklch(0.2 0.02 260 / 0.12),
+    inset 0 -1px 0 oklch(1 0 0 / 0.8);
+}

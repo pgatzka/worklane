@@ -1,4 +1,5 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color-scheme: light dark;
-}
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import './theme/tokens.css';
+@import './theme/base.css';
+@import './theme/components.css';
