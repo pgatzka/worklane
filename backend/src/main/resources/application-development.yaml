@@ -1,4 +1,8 @@
 spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/worklane
+    username: worklane
+    password: worklane
   docker:
     compose:
       enabled: true

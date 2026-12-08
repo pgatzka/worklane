@@ -6,3 +6,8 @@ spring:
   docker:
     compose:
       enabled: false
+  flyway:
+    schemas: worklane
+logging:
+  level:
+    org.jooq.Constants: warn
