@@ -1,0 +1,5 @@
+/* A column of its own, so that the names line up. */
+.state-row-type {
+  flex-shrink: 0;
+  width: 6.5rem;
+}

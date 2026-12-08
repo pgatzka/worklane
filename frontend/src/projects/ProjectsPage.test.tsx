@@ -61,8 +61,7 @@ test('creates a project, shows it and clears the form', async () => {
     },
   })
   await user.type(field('Name'), ' Website ')
-  await user.type(field('Code'), 'w-eb!')
-  expect(field('Code').value).toBe('WEB')
+  await user.type(field('Code'), 'web')
   await user.type(field('Description (optional)'), ' The shop ')
   await user.click(screen.getByRole('button', { name: 'Create project' }))
 
@@ -83,6 +82,28 @@ test('asks for a name and a code instead of sending none', async () => {
   expect(screen.getByText('Enter a code.')).toBeTruthy()
   expect(document.activeElement).toBe(field('Name'))
   expect(calls.some((call) => call.route.startsWith('POST'))).toBe(false)
+})
+
+test('says what is wrong with a code instead of changing it', async () => {
+  const { calls, user } = await open({ 'GET /api/projects': [] })
+  await user.type(field('Name'), 'Website')
+  await user.type(field('Code'), 'w-b long')
+  await user.click(screen.getByRole('button', { name: 'Create project' }))
+
+  expect(field('Code').value).toBe('W-B LONG')
+  expect(screen.getByText(/Use only the letters A to Z/)).toBeTruthy()
+  expect(document.activeElement).toBe(field('Code'))
+  expect(calls.some((call) => call.route.startsWith('POST'))).toBe(false)
+})
+
+test('warns before a project that is not created yet is lost', async () => {
+  const { user } = await open({ 'GET /api/projects': [] })
+  await user.type(field('Name'), 'Website')
+  await user.click(screen.getByRole('link', { name: 'anna' }))
+
+  expect(
+    screen.getByRole('dialog', { name: 'Leave without saving?' }),
+  ).toBeTruthy()
 })
 
 test.each([

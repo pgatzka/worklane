@@ -1,5 +1,6 @@
 package io.github.pgatzka.worklane.projects;
 
+import io.github.pgatzka.worklane.taskstates.TaskStateService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,8 @@ class ProjectService {
 
     private final ProjectLock lock;
 
+    private final TaskStateService states;
+
     List<Project> list(long userId) {
         return projects.list(userId);
     }
@@ -23,6 +26,7 @@ class ProjectService {
     @Transactional
     Project create(CreateProjectRequest project, long userId) {
         long id = projects.insert(project, userId);
+        states.createStarters(id, userId);
         return projects.get(id, userId);
     }
 

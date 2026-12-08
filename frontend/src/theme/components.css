@@ -196,6 +196,24 @@ textarea.input {
   border-bottom-left-radius: var(--radius-lg);
 }
 
+.list-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  /* A name without spaces must not widen the page. */
+  overflow-wrap: anywhere;
+}
+
+.list-item-name {
+  font-weight: var(--weight-medium);
+}
+
+.list-item-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 /* Badges. --tone is the state color; without it the badge is neutral. */
 
 .badge {

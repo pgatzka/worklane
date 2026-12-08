@@ -6,6 +6,7 @@ import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
+import UnsavedChanges from '../shared/UnsavedChanges.tsx'
 import { useCreateProject } from './useProjects.ts'
 
 const max = limits.CreateProjectRequest
@@ -14,37 +15,39 @@ const EMPTY = { name: '', code: '', description: '' }
 
 export default function CreateProjectForm() {
   const [project, setProject] = useState(EMPTY)
-  // Which fields were empty when the form was sent.
-  const [missing, setMissing] = useState({ name: false, code: false })
+  // The form was sent; from then on it says which fields are empty.
+  const [sent, setSent] = useState(false)
   const { mutate, isPending, error, reset } = useCreateProject()
   const nameInput = useRef<HTMLInputElement>(null)
   const codeInput = useRef<HTMLInputElement>(null)
   const nameTaken = hasCode(error, 'name_taken')
   const codeTaken = hasCode(error, 'code_taken')
+  const code = project.code.trim()
+  const codeInvalid = code.length > max.code || /[^A-Z0-9]/.test(code)
 
   function change(part: Partial<typeof EMPTY>) {
     setProject({ ...project, ...part })
-    setMissing({ name: false, code: false })
     reset()
   }
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = project.name.trim()
-    setMissing({ name: name === '', code: project.code === '' })
+    setSent(true)
     if (name === '') {
       nameInput.current?.focus()
       return
     }
-    if (project.code === '') {
+    if (code === '' || codeInvalid) {
       codeInput.current?.focus()
       return
     }
     mutate(
-      { name, code: project.code, description: project.description.trim() },
+      { name, code, description: project.description.trim() },
       {
         onSuccess: (created) => {
           setProject(EMPTY)
+          setSent(false)
           showNotice(`Project ${created.name} created`)
           nameInput.current?.focus()
         },
@@ -64,6 +67,7 @@ export default function CreateProjectForm() {
       noValidate
       onSubmit={handleSubmit}
     >
+      <h2>New project</h2>
       <TextField
         label="Name"
         placeholder="What is the project called?"
@@ -72,7 +76,7 @@ export default function CreateProjectForm() {
         value={project.name}
         onChange={(name) => change({ name })}
         error={
-          missing.name
+          sent && project.name.trim() === ''
             ? 'Enter a name.'
             : nameTaken
               ? errorText(error)
@@ -83,19 +87,18 @@ export default function CreateProjectForm() {
         label="Code"
         placeholder="WEB"
         hint={`Starts the number of every task, as in WEB-12. Up to ${max.code} letters and digits; it cannot be changed later.`}
-        maxLength={max.code}
         inputRef={codeInput}
         value={project.code}
-        // Typing in lower case works; anything else is left out.
-        onChange={(code) =>
-          change({ code: code.toUpperCase().replace(/[^A-Z0-9]/g, '') })
-        }
+        // Typing in lower case works.
+        onChange={(code) => change({ code: code.toUpperCase() })}
         error={
-          missing.code
+          sent && code === ''
             ? 'Enter a code.'
-            : codeTaken
-              ? errorText(error)
-              : undefined
+            : codeInvalid
+              ? `Use only the letters A to Z and digits, ${max.code} at most.`
+              : codeTaken
+                ? errorText(error)
+                : undefined
         }
       />
       <TextAreaField
@@ -113,6 +116,9 @@ export default function CreateProjectForm() {
           {isPending ? 'Creating…' : 'Create project'}
         </button>
       </div>
+      <UnsavedChanges
+        when={!isPending && Object.values(project).some((text) => text !== '')}
+      />
     </form>
   )
 }

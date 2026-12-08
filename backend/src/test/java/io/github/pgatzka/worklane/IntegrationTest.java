@@ -29,7 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestDatabase.class)
+@Import({TestDatabase.class, Collision.class})
 public abstract class IntegrationTest {
 
     protected static final UUID ANNA = UUID.fromString("00000000-0000-0000-0000-00000000000a");
@@ -56,6 +56,12 @@ public abstract class IntegrationTest {
         return oidcLogin()
                 .idToken(token -> token.subject(keycloakId.toString()))
                 .authorities(AuthorityUtils.createAuthorityList(roles));
+    }
+
+    /** Creates a project that is named like its code, and returns its key. */
+    protected String createProject(String code) {
+        return read(send(HttpMethod.POST, "/api/projects",
+                "{\"code\": \"%s\", \"name\": \"%s\", \"description\": \"\"}".formatted(code, code)), "$.key");
     }
 
     /** Sends a write to the API as Anna; {@code body} can be {@code null}. */

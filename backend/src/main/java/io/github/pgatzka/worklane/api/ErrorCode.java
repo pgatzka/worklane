@@ -18,6 +18,8 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "There is nothing here."),
     CODE_TAKEN(HttpStatus.CONFLICT, "Another project has this code."),
     NAME_TAKEN(HttpStatus.CONFLICT, "This name is taken."),
+    LAST_OPEN(HttpStatus.CONFLICT, "A project needs at least one open state."),
+    LAST_DONE(HttpStatus.CONFLICT, "A project needs at least one done state."),
     ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on the server.");
 
     private final HttpStatus status;

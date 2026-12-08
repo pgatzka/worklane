@@ -1,5 +1,4 @@
-import LoadFailed from '../shared/LoadFailed.tsx'
-import Loading from '../shared/Loading.tsx'
+import Loaded from '../shared/Loaded.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import CreateProjectForm from './CreateProjectForm.tsx'
 import ProjectList from './ProjectList.tsx'
@@ -7,7 +6,7 @@ import { useProjects } from './useProjects.ts'
 
 export default function ProjectsPage() {
   usePageTitle('Projects')
-  const { data: projects, error, refetch } = useProjects()
+  const projects = useProjects()
   return (
     <div className="page">
       <h1>Projects</h1>
@@ -20,21 +19,13 @@ export default function ProjectsPage() {
         <section className="page-section" aria-labelledby="projects-heading">
           <div className="page-section-header">
             <h2 id="projects-heading">All projects</h2>
-            {projects && projects.length > 0 && (
-              <span className="muted">{projects.length}</span>
+            {projects.data && projects.data.length > 0 && (
+              <span className="muted">{projects.data.length}</span>
             )}
           </div>
-          {projects ? (
-            <ProjectList projects={projects} />
-          ) : error ? (
-            <LoadFailed
-              what="the projects"
-              error={error}
-              onRetry={() => void refetch()}
-            />
-          ) : (
-            <Loading what="the projects" />
-          )}
+          <Loaded what="the projects" query={projects}>
+            {(loaded) => <ProjectList projects={loaded} />}
+          </Loaded>
         </section>
       </div>
     </div>

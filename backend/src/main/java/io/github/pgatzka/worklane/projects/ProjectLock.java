@@ -20,6 +20,14 @@ public class ProjectLock {
 
     private final ProjectRepository projects;
 
+    /** Refuses a project that does not exist any more. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(long id) {
+        if (!projects.lock(id)) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
+    }
+
     /** Returns the id of the project; refuses a project that does not exist. */
     @Transactional(propagation = Propagation.MANDATORY)
     public long lock(UUID key) {

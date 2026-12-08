@@ -197,27 +197,39 @@
     border-bottom: 1px solid var(--border-muted);
   }
 
+  /* Below the brand and the account. */
   .sidebar-nav {
+    flex: 1 0 100%;
     flex-flow: row wrap;
+    order: 1;
     align-items: center;
+    min-width: 0;
     overflow-y: visible;
   }
 
-  /* The favorites follow the pages in the same row; the star on a
-     project says how to add one, so the hint is left out. */
+  /* The star on a project says how to add a favorite, so the hint is left
+     out. */
   .sidebar-section {
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     margin-top: 0;
   }
 
-  .sidebar-heading,
-  .sidebar-hint {
+  .sidebar-section:has(.sidebar-hint) {
     display: none;
   }
 
+  .sidebar-heading {
+    flex-shrink: 0;
+    padding-bottom: 0;
+  }
+
+  /* One row that scrolls sideways, however many there are. */
   .sidebar-list {
-    flex-flow: row wrap;
+    flex-direction: row;
+    min-width: 0;
+    overflow-x: auto;
   }
 
   .sidebar-list .sidebar-link {
@@ -225,6 +237,7 @@
   }
 
   .sidebar-account {
+    margin-left: auto;
     padding-top: 0;
     border-top: 0;
   }

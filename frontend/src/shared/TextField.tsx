@@ -7,7 +7,7 @@ type Props = {
   onChange: (value: string) => void
   hint?: ReactNode
   error?: string
-  maxLength: number
+  maxLength?: number
   placeholder?: string
   inputRef?: Ref<HTMLInputElement>
 }

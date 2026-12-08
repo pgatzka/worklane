@@ -36,6 +36,10 @@ class ProjectRepository {
                 .fetchOptional(PROJECTS.ID);
     }
 
+    boolean lock(long id) {
+        return dsl.selectOne().from(PROJECTS).where(PROJECTS.ID.eq(id)).forUpdate().fetchOptional().isPresent();
+    }
+
     long insert(CreateProjectRequest project, Long actorId) {
         return dsl.insertInto(PROJECTS)
                 .set(PROJECTS.CODE, project.code())

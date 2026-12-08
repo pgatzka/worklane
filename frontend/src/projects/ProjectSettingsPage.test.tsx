@@ -14,6 +14,7 @@ async function open(answers: Record<string, unknown> = {}) {
   const calls = mockBackend({
     'GET /api/me': anna,
     'GET /api/projects': [website],
+    'GET /api/task-states': [],
     ...answers,
   })
   const { user, router } = openApp('/projects/key-web/settings')

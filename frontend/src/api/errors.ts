@@ -27,6 +27,10 @@ const texts: Record<ErrorCode, string> = {
   not_found: 'It no longer exists. Someone may have deleted it.',
   code_taken: 'Another project has this code. Choose a different one.',
   name_taken: 'This name is taken. Choose a different one.',
+  last_open:
+    'A project needs at least one open state. Add another open state first.',
+  last_done:
+    'A project needs at least one done state. Add another done state first.',
   error: 'Something went wrong on the server. Try again later.',
 }
 

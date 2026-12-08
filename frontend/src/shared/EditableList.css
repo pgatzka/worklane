@@ -1,0 +1,58 @@
+.editable-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editable-list-header > div {
+  flex: 1 1 18rem;
+}
+
+.editable-list-item {
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+}
+
+.editable-list-reason {
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.editable-list-buttons {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* The form that adds or edits an entry, in the place of its row. The inputs
+   keep a readable width in a list that fills the page. */
+.editable-list-form {
+  --swatch-gap: var(--bg);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.editable-list-form:last-child {
+  border-bottom: 0;
+}
+
+.editable-list-form > form {
+  max-width: 32rem;
+}
+
+@media (max-width: 40rem) {
+  .editable-list-item {
+    flex-wrap: wrap;
+    padding-left: var(--space-4);
+  }
+
+  .editable-list-reason {
+    order: 1;
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .editable-list-buttons {
+    margin-left: auto;
+  }
+}
