@@ -8,6 +8,20 @@
       "when": 1796756465145,
       "tag": "0000_create_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796757730641,
+      "tag": "0001_add_users_sessions_and_audit_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796758719134,
+      "tag": "0002_add_users_active",
+      "breakpoints": true
     }
   ]
 }

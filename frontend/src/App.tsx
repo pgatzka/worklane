@@ -1,13 +1,144 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { onSignedOut } from './api/http.ts'
+import { getCurrentUser, signOut } from './auth/api.ts'
+import type { User } from './auth/api.ts'
+import LoginPage from './auth/LoginPage.tsx'
+import {
+  ChangePasswordPage,
+  InitialPasswordPage,
+} from './auth/PasswordPages.tsx'
+import AppShell from './layout/AppShell.tsx'
+import type { Page } from './layout/AppShell.tsx'
 import TasksPage from './tasks/TasksPage.tsx'
 import ThemePreview from './ThemePreview.tsx'
+import UsersPage from './users/UsersPage.tsx'
+
+function subscribeToHash(notify: () => void) {
+  window.addEventListener('hashchange', notify)
+  return () => window.removeEventListener('hashchange', notify)
+}
+
+function useHash() {
+  return useSyncExternalStore(subscribeToHash, () => window.location.hash)
+}
+
+// undefined: not known yet. null: nobody is signed in.
+type Session = User | null | undefined
+
+function SignedInApp() {
+  const hash = useHash()
+  const [user, setUser] = useState<Session>(undefined)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [signOutFailed, setSignOutFailed] = useState(false)
+
+  useEffect(() => {
+    let ignore = false
+    // When a session ends while the app is open, any request shows it.
+    onSignedOut(() => setUser(null))
+    getCurrentUser().then(
+      (loaded) => {
+        if (!ignore) {
+          setUser(loaded)
+        }
+      },
+      () => {
+        if (!ignore) {
+          setLoadFailed(true)
+        }
+      },
+    )
+    return () => {
+      ignore = true
+      onSignedOut(() => {})
+    }
+  }, [attempt])
+
+  async function handleSignOut() {
+    setSignOutFailed(false)
+    try {
+      await signOut()
+      // The next account starts on the tasks, not where this one left.
+      window.history.replaceState(null, '', window.location.pathname)
+      setUser(null)
+    } catch {
+      setSignOutFailed(true)
+    }
+  }
+
+  if (loadFailed) {
+    return (
+      <main className="auth-page">
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-title">Could not reach the server</span>
+          <span>Check your connection and try again.</span>
+          <button
+            type="button"
+            className="btn btn-secondary auth-retry"
+            onClick={() => {
+              setLoadFailed(false)
+              setAttempt((count) => count + 1)
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </main>
+    )
+  }
+
+  if (user === undefined) {
+    return (
+      <main className="auth-page" role="status">
+        <span className="muted">Checking your session…</span>
+      </main>
+    )
+  }
+
+  if (user === null) {
+    return <LoginPage onSignedIn={setUser} />
+  }
+
+  if (user.mustChangePassword) {
+    return (
+      <InitialPasswordPage
+        user={user}
+        onChanged={setUser}
+        onSignOut={handleSignOut}
+      />
+    )
+  }
+
+  let page: Page = 'tasks'
+  if (hash === '#users' && user.role === 'admin') {
+    page = 'users'
+  } else if (hash === '#password') {
+    page = 'password'
+  }
+
+  return (
+    <AppShell
+      user={user}
+      page={page}
+      signOutFailed={signOutFailed}
+      onSignOut={handleSignOut}
+    >
+      {page === 'tasks' && <TasksPage />}
+      {page === 'users' && <UsersPage currentUser={user} />}
+      {page === 'password' && <ChangePasswordPage onChanged={setUser} />}
+    </AppShell>
+  )
+}
 
 function App() {
+  const hash = useHash()
+
   // The theme preview has no navigation entry; open it with #theme-preview.
-  if (window.location.hash === '#theme-preview') {
+  if (hash === '#theme-preview') {
     return <ThemePreview />
   }
 
-  return <TasksPage />
+  return <SignedInApp />
 }
 
 export default App

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
-import ThemeToggle from '../theme/ThemeToggle.tsx'
 import {
   createTask,
   DESCRIPTION_MAX_LENGTH,
@@ -140,21 +139,15 @@ export default function TasksPage() {
   }
 
   return (
-    <main className="tasks-page">
-      <header className="tasks-header">
-        <div>
-          <p className="tasks-brand mono">worklane</p>
-          <h1>Tasks</h1>
-        </div>
-        <ThemeToggle />
-      </header>
+    <main className="page">
+      <h1>Tasks</h1>
 
       <CreateTaskForm
         onCreated={(task) => setTasks((current) => [task, ...current])}
       />
 
-      <section className="tasks-section" aria-labelledby="tasks-heading">
-        <div className="tasks-section-header">
+      <section className="page-section" aria-labelledby="tasks-heading">
+        <div className="page-section-header">
           <h2 id="tasks-heading">All tasks</h2>
           {load === 'ready' && tasks.length > 0 && (
             <span className="muted">{tasks.length}</span>

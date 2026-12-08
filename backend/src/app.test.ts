@@ -1,34 +1,18 @@
 import { expect, test } from 'vitest'
-import { buildApp } from './app.ts'
-import type { Task, TaskRepository } from './tasks/repository.ts'
+import type { Task } from './tasks/repository.ts'
+import { buildTestApp, signedIn } from './testing.ts'
 
-function memoryRepository(): TaskRepository & { stored: Task[] } {
-  const stored: Task[] = []
-  return {
-    stored,
-    async list() {
-      return stored.toReversed()
-    },
-    async create(task) {
-      const created = {
-        id: `00000000-0000-4000-8000-00000000000${stored.length}`,
-        createdAt: new Date('2026-12-08T10:00:00Z'),
-        ...task,
-      }
-      stored.push(created)
-      return created
-    },
-  }
-}
+type TestApp = ReturnType<typeof buildTestApp>
 
-function createTask(app: ReturnType<typeof buildApp>, payload: object) {
-  return app.inject({ method: 'POST', url: '/api/tasks', payload })
+async function createTask(api: TestApp, payload: object) {
+  const headers = await signedIn(api)
+  return api.app.inject({ method: 'POST', url: '/api/tasks', payload, headers })
 }
 
 test('creates a task and returns it', async () => {
-  const app = buildApp({ tasks: memoryRepository() })
+  const api = buildTestApp()
 
-  const response = await createTask(app, {
+  const response = await createTask(api, {
     title: 'Write the report',
     description: 'For the monthly review',
   })
@@ -42,12 +26,27 @@ test('creates a task and returns it', async () => {
   })
 })
 
-test('lists the tasks, newest first', async () => {
-  const app = buildApp({ tasks: memoryRepository() })
-  await createTask(app, { title: 'First' })
-  await createTask(app, { title: 'Second' })
+test('records who created a task', async () => {
+  const api = buildTestApp()
 
-  const response = await app.inject({ method: 'GET', url: '/api/tasks' })
+  await createTask(api, { title: 'Mine' })
+
+  expect(api.tasks.stored[0]).toMatchObject({
+    createdBy: api.users.stored[0].id,
+    updatedBy: api.users.stored[0].id,
+  })
+})
+
+test('lists the tasks, newest first', async () => {
+  const api = buildTestApp()
+  await createTask(api, { title: 'First' })
+  await createTask(api, { title: 'Second' })
+
+  const response = await api.app.inject({
+    method: 'GET',
+    url: '/api/tasks',
+    headers: await signedIn(api),
+  })
 
   expect(response.statusCode).toBe(200)
   expect(response.json().map((task: Task) => task.title)).toEqual([
@@ -57,28 +56,28 @@ test('lists the tasks, newest first', async () => {
 })
 
 test('stores an empty description when none is sent', async () => {
-  const tasks = memoryRepository()
-  const app = buildApp({ tasks })
+  const api = buildTestApp()
+  const { tasks } = api
 
-  await createTask(app, { title: 'No details' })
+  await createTask(api, { title: 'No details' })
 
   expect(tasks.stored[0].description).toBe('')
 })
 
 test('trims the title and the description', async () => {
-  const tasks = memoryRepository()
-  const app = buildApp({ tasks })
+  const api = buildTestApp()
+  const { tasks } = api
 
-  await createTask(app, { title: '  Tidy  ', description: '  up \n' })
+  await createTask(api, { title: '  Tidy  ', description: '  up \n' })
 
   expect(tasks.stored[0]).toMatchObject({ title: 'Tidy', description: 'up' })
 })
 
 test('drops fields that a task does not have', async () => {
-  const tasks = memoryRepository()
-  const app = buildApp({ tasks })
+  const api = buildTestApp()
+  const { tasks } = api
 
-  const response = await createTask(app, { title: 'Ok', status: 'done' })
+  const response = await createTask(api, { title: 'Ok', status: 'done' })
 
   expect(response.statusCode).toBe(201)
   expect(tasks.stored[0]).not.toHaveProperty('status')
@@ -94,24 +93,28 @@ test.each([
   ],
   ['a title that is not text', { title: { nested: true } }],
 ])('rejects %s', async (_name, payload) => {
-  const tasks = memoryRepository()
-  const app = buildApp({ tasks })
+  const api = buildTestApp()
+  const { tasks } = api
 
-  const response = await createTask(app, payload)
+  const response = await createTask(api, payload)
 
   expect(response.statusCode).toBe(400)
   expect(tasks.stored).toEqual([])
 })
 
 test('does not send database error details to the client', async () => {
-  const app = buildApp({
+  const api = buildTestApp({
     tasks: {
       list: () => Promise.reject(new Error('password authentication failed')),
       create: () => Promise.reject(new Error('unused')),
     },
   })
 
-  const response = await app.inject({ method: 'GET', url: '/api/tasks' })
+  const response = await api.app.inject({
+    method: 'GET',
+    url: '/api/tasks',
+    headers: await signedIn(api),
+  })
 
   expect(response.statusCode).toBe(500)
   expect(response.json()).toEqual({ message: 'Internal server error' })

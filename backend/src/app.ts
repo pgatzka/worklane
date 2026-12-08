@@ -1,10 +1,16 @@
 import Fastify from 'fastify'
 import type { FastifyServerOptions } from 'fastify'
+import { currentUser, registerAuth } from './auth/routes.ts'
+import type { SessionRepository } from './auth/sessionRepository.ts'
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
 import type { NewTask, TaskRepository } from './tasks/repository.ts'
+import type { UserRepository } from './users/repository.ts'
+import { registerUserRoutes } from './users/routes.ts'
 
 type AppOptions = {
   tasks: TaskRepository
+  users: UserRepository
+  sessions: SessionRepository
   logger?: FastifyServerOptions['logger']
 }
 
@@ -34,22 +40,34 @@ const newTaskSchema = {
   },
 } as const
 
-export function buildApp({ tasks, logger = false }: AppOptions) {
+export function buildApp({
+  tasks,
+  users,
+  sessions,
+  logger = false,
+}: AppOptions) {
   const app = Fastify({ logger, bodyLimit: 64 * 1024 })
 
   // Fastify's default handler sends the error message to the client. For
   // server errors that could be a database message, so log it and send a
   // fixed text instead.
-  app.setErrorHandler<Error & { statusCode?: number }>(
+  app.setErrorHandler<Error & { statusCode?: number; code?: string }>(
     (error, request, reply) => {
       const statusCode = error.statusCode ?? 500
       if (statusCode >= 500) {
         request.log.error(error)
         return reply.status(500).send({ message: 'Internal server error' })
       }
-      return reply.status(statusCode).send({ message: error.message })
+      return reply
+        .status(statusCode)
+        .send({ message: error.message, code: error.code })
     },
   )
+
+  // Every route below needs a signed-in account unless it says otherwise;
+  // see Access in ./auth/routes.ts.
+  registerAuth(app, { users, sessions })
+  registerUserRoutes(app, users, sessions)
 
   app.get(
     '/api/tasks',
@@ -61,10 +79,13 @@ export function buildApp({ tasks, logger = false }: AppOptions) {
     '/api/tasks',
     { schema: { body: newTaskSchema, response: { 201: taskSchema } } },
     async (request, reply) => {
-      const task = await tasks.create({
-        title: request.body.title.trim(),
-        description: request.body.description.trim(),
-      })
+      const task = await tasks.create(
+        {
+          title: request.body.title.trim(),
+          description: request.body.description.trim(),
+        },
+        currentUser(request).id,
+      )
       return reply.status(201).send(task)
     },
   )

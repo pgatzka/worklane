@@ -11,7 +11,8 @@ export type NewTask = {
 
 export type TaskRepository = {
   list(): Promise<Task[]>
-  create(task: NewTask): Promise<Task>
+  /** actorId is the user who creates the task. */
+  create(task: NewTask, actorId: string): Promise<Task>
 }
 
 // Drizzle sends every value as a query parameter, never as part of the
@@ -25,8 +26,11 @@ export function createTaskRepository(db: Database): TaskRepository {
         .orderBy(desc(tasks.createdAt), desc(tasks.id))
     },
 
-    async create(task) {
-      const [created] = await db.insert(tasks).values(task).returning()
+    async create(task, actorId) {
+      const [created] = await db
+        .insert(tasks)
+        .values({ ...task, createdBy: actorId, updatedBy: actorId })
+        .returning()
       return created
     },
   }

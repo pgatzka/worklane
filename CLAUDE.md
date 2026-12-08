@@ -39,5 +39,13 @@ npm run build
   by `npm run db:generate --workspace backend -- --name <change>`.
   Never edit a migration in `backend/drizzle/` that is already
   committed, and never write one by hand.
-- Backend tests must not need a database; pass `buildApp` a fake
-  `TaskRepository`, because CI has no PostgreSQL
+- Backend tests must not need a database, because CI has no
+  PostgreSQL; build the app with `buildTestApp` from
+  `backend/src/testing.ts`, which uses in-memory repositories
+- A backend route needs a signed-in account that has changed its
+  initial password unless it sets `config: { access }`; the levels are
+  defined in `backend/src/auth/routes.ts`
+
+## Conventions
+
+@.claude/conventions/table-base-columns.md

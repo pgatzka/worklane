@@ -1,7 +1,8 @@
 # worklane
 
-A task list. You create tasks with a title and a description, and they
-are stored in a PostgreSQL database.
+A task list. You sign in, create tasks with a title and a description,
+and they are stored in a PostgreSQL database. Admins create the accounts
+of the other users.
 
 The project is an npm workspace with two packages:
 
@@ -28,7 +29,8 @@ Install the dependencies of both packages:
 npm install
 ```
 
-Create your local configuration and set a password of your own in it:
+Create your local configuration and set passwords of your own in it,
+one for the database and one for the first account:
 
 ```bash
 cp .env.example .env
@@ -50,8 +52,9 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Then open the address that the frontend prints. The frontend forwards
-requests for `/api` to the backend on port 3000.
+Then open the address that the frontend prints and sign in as `admin`
+with the `ADMIN_PASSWORD` from `.env`. The frontend forwards requests
+for `/api` to the backend on port 3000.
 
 All commands run from the project root:
 
@@ -76,18 +79,52 @@ To delete the development database with all its data, run
 
 Docker Compose and the backend read the same variables from `.env`:
 
-| Variable     | Meaning                                            | Default     |
-| ------------ | -------------------------------------------------- | ----------- |
-| `PGHOST`     | Host of the database                               | none        |
-| `PGPORT`     | Port of the database on your machine               | `5432`      |
-| `PGUSER`     | Database user                                      | none        |
-| `PGPASSWORD` | Password of the database user                      | none        |
-| `PGDATABASE` | Name of the database                               | none        |
-| `HOST`       | Address the API listens on                         | `127.0.0.1` |
-| `PORT`       | Port the API listens on; the frontend expects 3000 | `3000`      |
+| Variable         | Meaning                                                  | Default     |
+| ---------------- | -------------------------------------------------------- | ----------- |
+| `PGHOST`         | Host of the database                                     | none        |
+| `PGPORT`         | Port of the database on your machine                     | `5432`      |
+| `PGUSER`         | Database user                                            | none        |
+| `PGPASSWORD`     | Password of the database user                            | none        |
+| `PGDATABASE`     | Name of the database                                     | none        |
+| `HOST`           | Address the API listens on                               | `127.0.0.1` |
+| `PORT`           | Port the API listens on; the frontend expects 3000       | `3000`      |
+| `ADMIN_PASSWORD` | Password of the first account; see [Accounts](#accounts) | none        |
 
-The password is set when the database is created. To change it later,
-delete the database as described above and start it again.
+The database password is set when the database is created. To change it
+later, delete the database as described above and start it again.
+
+## Accounts
+
+Everything except the sign-in page needs an account. An account has one
+of two roles:
+
+- `admin` has full access, including the Users page
+- `user` can work with the tasks
+
+When the backend starts and the database has no account, it creates the
+account `admin` with the password from `ADMIN_PASSWORD`. Without that
+variable the backend does not start. Once an account exists the variable
+is ignored, so changing it does not change the password; use the
+Password page of the app for that.
+
+An admin creates further accounts on the Users page. The app generates
+an initial password and shows it once, for the admin to pass on. Whoever
+signs in with an initial password has to choose a new one before they
+can do anything else.
+
+On the same page an admin can do two things to another account:
+
+- Reset its password, for someone who forgot theirs. The account gets a
+  new initial password, and the old one stops working.
+- Deactivate it. The account can no longer sign in, but it and
+  everything it created are kept, and an admin can activate it again.
+
+Both sign the account out everywhere. Admins cannot do either to their
+own account.
+
+A session lasts seven days and is kept in a cookie. Serve the app over
+HTTPS outside of local development, so that the cookie and the passwords
+are encrypted in transit.
 
 ## Database migrations
 

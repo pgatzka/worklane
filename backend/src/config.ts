@@ -52,3 +52,8 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
     port: port(env, 'PORT', 3000),
   }
 }
+
+// Only needed for the first start, when the admin account is created.
+export function loadAdminPassword(env: Env = process.env): string | undefined {
+  return env.ADMIN_PASSWORD || undefined
+}

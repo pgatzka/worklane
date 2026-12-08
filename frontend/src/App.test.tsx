@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
+import type { User } from './auth/api.ts'
 
 afterEach(() => {
   cleanup()
@@ -8,17 +9,48 @@ afterEach(() => {
   window.location.hash = ''
 })
 
-test('renders the tasks page', async () => {
+const ada: User = {
+  id: '1',
+  username: 'ada',
+  role: 'user',
+  mustChangePassword: false,
+  active: true,
+  createdAt: '2026-12-08T10:00:00.000Z',
+}
+const admin: User = { ...ada, id: '2', username: 'admin', role: 'admin' }
+
+const signedOut = () =>
+  Response.json({ message: 'Sign in to continue.' }, { status: 401 })
+
+type Reply = (body: unknown) => Response
+
+// Answers each request by "METHOD path"; anything else is an empty list.
+function stubApi(routes: Record<string, Reply>) {
+  const calls: { route: string; body: unknown }[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json([])),
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const route = `${init?.method ?? 'GET'} ${url}`
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ route, body })
+      return (routes[route] ?? (() => Response.json([])))(body)
+    }),
   )
+  return calls
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+
+test('renders the tasks page for a signed-in account', async () => {
+  stubApi({ 'GET /api/auth/me': () => Response.json(ada) })
 
   render(<App />)
 
   const heading = await screen.findByRole('heading', { name: 'Tasks' })
-
   expect(heading.tagName).toBe('H1')
+  expect(screen.getByText('ada')).toBeTruthy()
 })
 
 test('renders the theme preview at #theme-preview', () => {
@@ -27,4 +59,142 @@ test('renders the theme preview at #theme-preview', () => {
   render(<App />)
 
   expect(screen.getByRole('heading', { name: 'Theme preview' })).toBeTruthy()
+})
+
+test('asks to sign in when nobody is signed in, then shows the tasks', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': signedOut,
+    'POST /api/auth/login': () => Response.json(ada),
+  })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Sign in' })
+
+  type('Username', 'ada')
+  type('Password', 'correct horse')
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  expect(await screen.findByRole('heading', { name: 'Tasks' })).toBeTruthy()
+  expect(calls).toContainEqual({
+    route: 'POST /api/auth/login',
+    body: { username: 'ada', password: 'correct horse' },
+  })
+})
+
+test('says so when the username or password is wrong', async () => {
+  stubApi({ 'GET /api/auth/me': signedOut, 'POST /api/auth/login': signedOut })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Sign in' })
+
+  type('Username', 'ada')
+  type('Password', 'wrong')
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  expect(await screen.findByText('Wrong username or password')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Tasks' })).toBeNull()
+})
+
+test('tells a deactivated account why it cannot sign in', async () => {
+  stubApi({
+    'GET /api/auth/me': signedOut,
+    'POST /api/auth/login': () =>
+      Response.json({ code: 'account_deactivated' }, { status: 403 }),
+  })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Sign in' })
+
+  type('Username', 'ada')
+  type('Password', 'correct horse')
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  expect(await screen.findByText('This account is deactivated')).toBeTruthy()
+})
+
+test('makes an account with an initial password choose its own first', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': () =>
+      Response.json({ ...ada, mustChangePassword: true }),
+    'POST /api/auth/password': () => Response.json(ada),
+  })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Choose your password' })
+  expect(screen.queryByRole('heading', { name: 'Tasks' })).toBeNull()
+
+  type('Current password', 'initial-password')
+  type('New password', 'my own password')
+  type('Repeat new password', 'my own password')
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+
+  expect(await screen.findByRole('heading', { name: 'Tasks' })).toBeTruthy()
+  expect(calls).toContainEqual({
+    route: 'POST /api/auth/password',
+    body: {
+      currentPassword: 'initial-password',
+      newPassword: 'my own password',
+    },
+  })
+})
+
+test('does not send a new password that was repeated differently', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': () =>
+      Response.json({ ...ada, mustChangePassword: true }),
+  })
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Choose your password' })
+
+  type('Current password', 'initial-password')
+  type('New password', 'my own password')
+  type('Repeat new password', 'my own passwort')
+  fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+
+  expect(screen.getByText('The two new passwords do not match.')).toBeTruthy()
+  expect(calls.map((call) => call.route)).toEqual(['GET /api/auth/me'])
+})
+
+test('offers the user management only to admins', async () => {
+  stubApi({ 'GET /api/auth/me': () => Response.json(ada) })
+  window.location.hash = '#users'
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Tasks' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: 'Users' })).toBeNull()
+})
+
+test('opens the user management for an admin', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(admin),
+    'GET /api/users': () => Response.json([admin]),
+  })
+  window.location.hash = '#users'
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Users' })).toBeTruthy()
+  expect(
+    screen.getByRole('link', { name: 'Users' }).getAttribute('aria-current'),
+  ).toBe('page')
+})
+
+test('returns to the sign-in page after signing out', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'POST /api/auth/logout': () => new Response(null, { status: 204 }),
+  })
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+})
+
+test('returns to the sign-in page when the session has ended', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/tasks': signedOut,
+  })
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
 })
