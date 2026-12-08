@@ -1,5 +1,6 @@
 package io.github.pgatzka.worklane;
 
+import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.UsersTable.USERS;
@@ -59,6 +61,11 @@ public abstract class IntegrationTest {
     /** Sends a write to the API as Anna; {@code body} can be {@code null}. */
     protected MvcTestResult send(HttpMethod method, String uri, String body, Object... variables) {
         return sendAs(ANNA, method, uri, body, variables);
+    }
+
+    /** Reads a value from the body of an answer, such as {@code $.key}. */
+    protected static <T> T read(MvcTestResult result, String path) {
+        return JsonPath.read(new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8), path);
     }
 
     protected MvcTestResult sendAs(UUID keycloakId, HttpMethod method, String uri, String body, Object... variables) {

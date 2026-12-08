@@ -1,0 +1,13 @@
+/* A star: an outline, filled when it is on. */
+
+.favorite-button svg {
+  transition: fill var(--transition);
+}
+
+.favorite-button[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.favorite-button[aria-pressed='true'] svg {
+  fill: currentColor;
+}

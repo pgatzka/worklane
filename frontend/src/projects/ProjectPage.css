@@ -1,0 +1,28 @@
+.project-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.project-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-title h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-settings-link {
+  margin-left: auto;
+}
+
+.project-description {
+  max-width: 44rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

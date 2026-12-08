@@ -1,6 +1,8 @@
 package io.github.pgatzka.worklane.api;
 
 import lombok.extern.slf4j.Slf4j;
+import org.postgresql.util.PSQLException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -21,6 +23,20 @@ class ErrorHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ResponseEntity<Object> refused(Refusal refusal) {
         return answer(refusal.getCode());
+    }
+
+    /** The unique indexes decide what is taken, so that two requests at the same time cannot both pass. */
+    @ExceptionHandler
+    ResponseEntity<Object> taken(DuplicateKeyException exception) {
+        String constraint = exception.getMostSpecificCause() instanceof PSQLException cause
+                && cause.getServerErrorMessage() != null ? cause.getServerErrorMessage().getConstraint() : null;
+        if ("uk_projects__code".equals(constraint)) {
+            return answer(ErrorCode.CODE_TAKEN);
+        }
+        if (constraint != null && constraint.endsWith("__name")) {
+            return answer(ErrorCode.NAME_TAKEN);
+        }
+        return failed(exception);
     }
 
     /** The message could be one of the database, so it goes to the log only. */

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { vi } from 'vitest'
-import type { ErrorCode, Me } from './api/types.ts'
+import type { ErrorCode, Me, Project } from './api/types.ts'
 import App from './App.tsx'
 import { createQueryClient } from './queryClient.ts'
 import { routes as appRoutes } from './routes.tsx'
@@ -15,6 +15,22 @@ export const anna: Me = {
   avatarColor: 'teal',
   admin: false,
   accountConsole: 'http://keycloak.test/account',
+}
+
+export const website: Project = {
+  key: 'key-web',
+  code: 'WEB',
+  name: 'Website',
+  description: 'The shop',
+  favorite: false,
+}
+
+export const app: Project = {
+  key: 'key-app',
+  code: 'APP',
+  name: 'App',
+  description: '',
+  favorite: false,
 }
 
 export type Call = { route: string; url: string; body: unknown }

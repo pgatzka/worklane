@@ -161,6 +161,41 @@ textarea.input {
   box-shadow: var(--shadow-s);
 }
 
+/* A card with one row per entry */
+
+.list {
+  margin: 0;
+  list-style: none;
+}
+
+.list.card {
+  padding: 0;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-muted);
+  transition: background-color var(--transition);
+}
+
+.list-item:hover {
+  background: var(--bg-hover);
+}
+
+.list-item:first-child {
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+}
+
+.list-item:last-child {
+  border-bottom: 0;
+  border-bottom-right-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+}
+
 /* Badges. --tone is the state color; without it the badge is neutral. */
 
 .badge {

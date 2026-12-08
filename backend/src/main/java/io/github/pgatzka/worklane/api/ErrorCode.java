@@ -16,6 +16,8 @@ public enum ErrorCode {
     NOT_SIGNED_IN(HttpStatus.UNAUTHORIZED, "Sign in first."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "This is not allowed."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "There is nothing here."),
+    CODE_TAKEN(HttpStatus.CONFLICT, "Another project has this code."),
+    NAME_TAKEN(HttpStatus.CONFLICT, "This name is taken."),
     ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on the server.");
 
     private final HttpStatus status;

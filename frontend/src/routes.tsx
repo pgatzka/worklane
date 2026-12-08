@@ -4,6 +4,10 @@ import CrashedPage from './layout/CrashedPage.tsx'
 import NotFoundPage from './layout/NotFoundPage.tsx'
 import SignedIn from './layout/SignedIn.tsx'
 import ProfilePage from './profile/ProfilePage.tsx'
+import ProjectPage from './projects/ProjectPage.tsx'
+import ProjectRoute from './projects/ProjectRoute.tsx'
+import ProjectSettingsPage from './projects/ProjectSettingsPage.tsx'
+import ProjectsPage from './projects/ProjectsPage.tsx'
 
 /** Every address of the app. */
 export const routes: RouteObject[] = [
@@ -15,7 +19,17 @@ export const routes: RouteObject[] = [
         // A page that crashes leaves the shell around it alone.
         ErrorBoundary: CrashedPage,
         children: [
-          { index: true, element: <Navigate to="/profile" replace /> },
+          { index: true, element: <Navigate to="/projects" replace /> },
+          { path: 'projects', Component: ProjectsPage },
+          {
+            path: 'projects/:projectKey',
+            Component: ProjectRoute,
+            children: [
+              { index: true, Component: ProjectPage },
+              { path: 'settings', Component: ProjectSettingsPage },
+              { path: '*', Component: NotFoundPage },
+            ],
+          },
           { path: 'profile', Component: ProfilePage },
           { path: '*', Component: NotFoundPage },
         ],

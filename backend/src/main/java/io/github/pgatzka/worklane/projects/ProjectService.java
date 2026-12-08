@@ -1,0 +1,51 @@
+package io.github.pgatzka.worklane.projects;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+/** The unique indexes of the table refuse a code or a name that is taken. */
+@Service
+@RequiredArgsConstructor
+class ProjectService {
+
+    private final ProjectRepository projects;
+
+    private final ProjectLock lock;
+
+    List<Project> list(long userId) {
+        return projects.list(userId);
+    }
+
+    @Transactional
+    Project create(CreateProjectRequest project, long userId) {
+        long id = projects.insert(project, userId);
+        return projects.get(id, userId);
+    }
+
+    @Transactional
+    Project change(UUID key, ChangeProjectRequest change, long userId) {
+        long id = lock.lock(key);
+        projects.update(id, change, userId);
+        return projects.get(id, userId);
+    }
+
+    @Transactional
+    void delete(UUID key) {
+        projects.delete(lock.lock(key));
+    }
+
+    @Transactional
+    void setFavorite(UUID key, boolean favorite, long userId) {
+        long id = lock.lock(key);
+        if (favorite) {
+            projects.addFavorite(id, userId, userId);
+        } else {
+            projects.removeFavorite(id, userId);
+        }
+    }
+
+}

@@ -25,6 +25,8 @@ const texts: Record<ErrorCode, string> = {
   not_signed_in: 'Your session has ended. Sign in again.',
   forbidden: 'You are not allowed to do this. Reload the page and try again.',
   not_found: 'It no longer exists. Someone may have deleted it.',
+  code_taken: 'Another project has this code. Choose a different one.',
+  name_taken: 'This name is taken. Choose a different one.',
   error: 'Something went wrong on the server. Try again later.',
 }
 

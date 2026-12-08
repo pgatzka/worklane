@@ -31,6 +31,7 @@ org-testcontainers-testcontainers-postgresql = { group = "org.testcontainers", n
 
 [bundles]
 backend-implementation = [
+    "org-postgresql-postgresql",
     "org-springdoc-springdoc-openapi-starter-webmvc-api",
     "org-springframework-boot-spring-boot-starter-actuator",
     "org-springframework-boot-spring-boot-starter-jooq",
@@ -40,7 +41,6 @@ backend-implementation = [
 ]
 backend-runtimeOnly = [
     "org-flywaydb-flyway-database-postgresql",
-    "org-postgresql-postgresql",
     "org-springframework-boot-spring-boot-starter-flyway",
 ]
 backend-developmentOnly = [
