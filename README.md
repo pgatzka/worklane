@@ -1,5 +1,8 @@
 # worklane
 
+> The app is being rebuilt. Until that is finished, this file describes
+> the previous state, which is kept in `backup/`.
+
 A task list. You sign in, create projects and add tasks to them, each
 with a title and a description, and they are stored in a PostgreSQL
 database. The projects you mark as favorites show up in the sidebar.
