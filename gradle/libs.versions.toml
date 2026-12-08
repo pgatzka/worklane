@@ -12,12 +12,18 @@ org-flywaydb-flyway-database-postgresql = { group = "org.flywaydb", name = "flyw
 org-jooq-jooq-codegen = { group = "org.jooq", name = "jooq-codegen" }
 org-junit-platform-junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 org-postgresql-postgresql = { group = "org.postgresql", name = "postgresql" }
+org-springdoc-springdoc-openapi-starter-webmvc-api = { group = "org.springdoc", name = "springdoc-openapi-starter-webmvc-api", version = "3.2.1" }
 org-springframework-boot-spring-boot-dependencies = { group = "org.springframework.boot", name = "spring-boot-dependencies", version.ref = "spring-boot" }
 org-springframework-boot-spring-boot-docker-compose = { group = "org.springframework.boot", name = "spring-boot-docker-compose" }
+org-springframework-boot-spring-boot-starter-actuator = { group = "org.springframework.boot", name = "spring-boot-starter-actuator" }
 org-springframework-boot-spring-boot-starter-flyway = { group = "org.springframework.boot", name = "spring-boot-starter-flyway" }
 org-springframework-boot-spring-boot-starter-flyway-test = { group = "org.springframework.boot", name = "spring-boot-starter-flyway-test" }
 org-springframework-boot-spring-boot-starter-jooq = { group = "org.springframework.boot", name = "spring-boot-starter-jooq" }
 org-springframework-boot-spring-boot-starter-jooq-test = { group = "org.springframework.boot", name = "spring-boot-starter-jooq-test" }
+org-springframework-boot-spring-boot-starter-security-oauth2-client = { group = "org.springframework.boot", name = "spring-boot-starter-security-oauth2-client" }
+org-springframework-boot-spring-boot-starter-security-oauth2-client-test = { group = "org.springframework.boot", name = "spring-boot-starter-security-oauth2-client-test" }
+org-springframework-boot-spring-boot-starter-security-test = { group = "org.springframework.boot", name = "spring-boot-starter-security-test" }
+org-springframework-boot-spring-boot-starter-validation = { group = "org.springframework.boot", name = "spring-boot-starter-validation" }
 org-springframework-boot-spring-boot-starter-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc" }
 org-springframework-boot-spring-boot-starter-webmvc-test = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc-test" }
 org-springframework-boot-spring-boot-testcontainers = { group = "org.springframework.boot", name = "spring-boot-testcontainers" }
@@ -25,7 +31,11 @@ org-testcontainers-testcontainers-postgresql = { group = "org.testcontainers", n
 
 [bundles]
 backend-implementation = [
+    "org-springdoc-springdoc-openapi-starter-webmvc-api",
+    "org-springframework-boot-spring-boot-starter-actuator",
     "org-springframework-boot-spring-boot-starter-jooq",
+    "org-springframework-boot-spring-boot-starter-security-oauth2-client",
+    "org-springframework-boot-spring-boot-starter-validation",
     "org-springframework-boot-spring-boot-starter-webmvc",
 ]
 backend-runtimeOnly = [
@@ -38,6 +48,8 @@ backend-developmentOnly = [
 ]
 backend-testImplementation = [
     "org-springframework-boot-spring-boot-starter-jooq-test",
+    "org-springframework-boot-spring-boot-starter-security-oauth2-client-test",
+    "org-springframework-boot-spring-boot-starter-security-test",
     "org-springframework-boot-spring-boot-starter-webmvc-test",
     "org-springframework-boot-spring-boot-testcontainers",
     "org-testcontainers-testcontainers-postgresql",

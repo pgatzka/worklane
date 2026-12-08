@@ -1,0 +1,11 @@
+# No Keycloak runs during the tests.
+worklane:
+  keycloak:
+    url: http://keycloak.test
+    realm: worklane
+    client-id: worklane
+    client-secret: secret
+springdoc:
+  api-docs:
+    enabled: true
+  writer-with-order-by-keys: true

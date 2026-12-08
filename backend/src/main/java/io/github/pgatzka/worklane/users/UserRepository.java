@@ -1,0 +1,41 @@
+package io.github.pgatzka.worklane.users;
+
+import lombok.RequiredArgsConstructor;
+import org.jooq.DSLContext;
+import org.jooq.Records;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import static io.github.pgatzka.worklane.jooq.tables.UsersTable.USERS;
+
+@Repository
+@RequiredArgsConstructor
+class UserRepository {
+
+    private final DSLContext dsl;
+
+    Optional<User> findActive(UUID keycloakId) {
+        return dsl.select(USERS.ID, USERS.KEY, USERS.USERNAME, USERS.AVATAR_ICON, USERS.AVATAR_COLOR)
+                .from(USERS)
+                .where(USERS.KEYCLOAK_ID.eq(keycloakId), USERS.ACTIVE.isTrue())
+                .fetchOptional(Records.mapping(User::new));
+    }
+
+    void save(UUID keycloakId, String username, boolean active, Long actorId) {
+        dsl.insertInto(USERS)
+                .set(USERS.KEYCLOAK_ID, keycloakId)
+                .set(USERS.USERNAME, username)
+                .set(USERS.ACTIVE, active)
+                .set(USERS.CREATED_BY, actorId)
+                .set(USERS.UPDATED_BY, actorId)
+                .onConflict(USERS.KEYCLOAK_ID)
+                .doUpdate()
+                .set(USERS.USERNAME, username)
+                .set(USERS.ACTIVE, active)
+                .set(USERS.UPDATED_BY, actorId)
+                .execute();
+    }
+
+}

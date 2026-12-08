@@ -3,10 +3,11 @@ package io.github.pgatzka.worklane.database;
 import io.github.pgatzka.worklane.IntegrationTest;
 import io.github.pgatzka.worklane.jooq.tables.records.UsersRecord;
 import org.jooq.Record;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.UsersTable.USERS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +18,7 @@ class AuditTriggerTest extends IntegrationTest {
 
     @Test
     void aChangeGetsTheTimeOfTheDatabase() {
-        UsersRecord user = insertUser();
+        UsersRecord user = dsl.fetchSingle(USERS);
 
         dsl.update(USERS).set(USERS.USERNAME, "new").set(USERS.UPDATED_BY, user.getId())
                 .set(USERS.UPDATED_AT, LONG_AGO).execute();
@@ -29,7 +30,7 @@ class AuditTriggerTest extends IntegrationTest {
 
     @Test
     void anUpdateThatChangesNothingLeavesNoTrace() {
-        UsersRecord user = insertUser();
+        UsersRecord user = dsl.fetchSingle(USERS);
 
         dsl.update(USERS).set(USERS.USERNAME, user.getUsername()).set(USERS.UPDATED_BY, user.getId()).execute();
 
@@ -41,7 +42,7 @@ class AuditTriggerTest extends IntegrationTest {
     @Test
     void aColumnNamedByTheTriggerDoesNotCountAsAChange() {
         dsl.connection(connection -> {
-            var session = org.jooq.impl.DSL.using(connection, org.jooq.SQLDialect.POSTGRES);
+            var session = DSL.using(connection, SQLDialect.POSTGRES);
             session.execute("""
                     CREATE TEMPORARY TABLE counted (name TEXT, counter INT, updated_at TIMESTAMPTZ, updated_by BIGINT)""");
             session.execute("""
@@ -58,11 +59,6 @@ class AuditTriggerTest extends IntegrationTest {
             assertThat(session.fetchSingle("SELECT * FROM counted").get("updated_by")).isEqualTo(2L);
             session.execute("DROP TABLE counted");
         });
-    }
-
-    private UsersRecord insertUser() {
-        return dsl.insertInto(USERS).set(USERS.KEYCLOAK_ID, UUID.randomUUID()).set(USERS.USERNAME, "anna")
-                .returning().fetchSingle();
     }
 
 }

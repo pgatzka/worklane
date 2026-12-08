@@ -6,8 +6,26 @@ spring:
   docker:
     compose:
       enabled: false
+  jackson:
+    default-property-inclusion: non_null
   flyway:
     schemas: worklane
+server:
+  # Believes the X-Forwarded headers of a proxy in a private network, so
+  # that the app knows its public address and when it is behind HTTPS.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        name: worklane_session
+        http-only: true
+        # Strict would drop the cookie on the way back from Keycloak.
+        same-site: lax
+# Switched on where the build writes the document.
+springdoc:
+  api-docs:
+    enabled: false
 logging:
   level:
     org.jooq.Constants: warn

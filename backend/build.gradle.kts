@@ -11,7 +11,25 @@ gradle.sharedServices.registerIfAbsent("databaseService", DatabaseService::class
 
 val generateJooqTask = tasks.register<GenerateJooqTask>("generateJooq")
 
+// A test writes the document, because only the running application knows it.
+val generateOpenApiTask = tasks.register<Test>("generateOpenApi") {
+    description = "Writes the OpenAPI document"
+    group = "codegen"
+    val document = layout.buildDirectory.file("openapi/openapi.json")
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    filter { includeTestsMatching("*.OpenApiWriter") }
+    systemProperty("openapi.file", "build/openapi/openapi.json")
+    outputs.file(document)
+}
+
 tasks {
+    test {
+        filter { excludeTestsMatching("*.OpenApiWriter") }
+    }
+    assemble {
+        dependsOn(generateOpenApiTask)
+    }
     compileJava {
         dependsOn(generateJooqTask)
     }

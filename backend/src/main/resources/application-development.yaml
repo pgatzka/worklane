@@ -9,3 +9,9 @@ spring:
 logging:
   level:
     io.github.pgatzka.worklane: debug
+worklane:
+  keycloak:
+    url: http://localhost:8081
+    realm: worklane
+    client-id: worklane
+    client-secret: worklane-development
