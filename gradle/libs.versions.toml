@@ -1,0 +1,27 @@
+[versions]
+spring-boot = "4.2.0"
+
+[plugins]
+org-springframework-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+io-spring-dependency-management = { id = "io.spring.dependency-management", version = "1.1.7" }
+io-freefair-lombok = { id = "io.freefair.lombok", version = "9.8.3" }
+
+[libraries]
+org-junit-platform-junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
+org-springframework-boot-spring-boot-docker-compose = { group = "org.springframework.boot", name = "spring-boot-docker-compose" }
+org-springframework-boot-spring-boot-starter-webmvc = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc" }
+org-springframework-boot-spring-boot-starter-webmvc-test = { group = "org.springframework.boot", name = "spring-boot-starter-webmvc-test" }
+
+[bundles]
+backend-implementation = [
+    "org-springframework-boot-spring-boot-starter-webmvc",
+]
+backend-developmentOnly = [
+    "org-springframework-boot-spring-boot-docker-compose",
+]
+backend-testImplementation = [
+    "org-springframework-boot-spring-boot-starter-webmvc-test",
+]
+backend-testRuntimeOnly = [
+    "org-junit-platform-junit-platform-launcher",
+]

@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: worklane
+  main:
+    banner-mode: off
+  docker:
+    compose:
+      enabled: false

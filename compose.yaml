@@ -1,0 +1,29 @@
+# Containers for development. The passwords are not secret: every port
+# is bound to localhost only.
+name: worklane
+
+services:
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: worklane
+      POSTGRES_PASSWORD: postgres
+    labels:
+      # The app signs in with its own role, not with the superuser that
+      # Spring Boot would read from this service.
+      org.springframework.boot.ignore: true
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - database-data:/var/lib/postgresql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over TCP, because the server that runs init.sql only listens on
+      # the socket.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  database-data:

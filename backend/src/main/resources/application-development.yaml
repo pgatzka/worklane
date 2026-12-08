@@ -1,0 +1,7 @@
+spring:
+  docker:
+    compose:
+      enabled: true
+logging:
+  level:
+    io.github.pgatzka.worklane: debug
