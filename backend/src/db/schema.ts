@@ -369,9 +369,12 @@ export const tasks = pgTable(
     key: text().notNull().unique('tasks_key_unique'),
     title: text().notNull(),
     description: text().notNull().default(''),
+    // The user who is to do the task. NULL: nobody, as for a new task.
+    assigneeId: uuid('assignee_id').references(() => users.id),
   },
   (table) => [
     index('tasks_project_id').on(table.projectId),
+    index('tasks_assignee_id').on(table.assigneeId),
     index('tasks_type_id').on(table.typeId),
     index('tasks_state_id').on(table.stateId),
     foreignKey({

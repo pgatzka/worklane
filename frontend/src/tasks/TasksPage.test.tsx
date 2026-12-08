@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Project } from '../projects/api.ts'
 import type { TaskState } from '../taskStates/api.ts'
 import type { TaskType } from '../taskTypes/api.ts'
+import type { Assignee } from './api.ts'
 import type { Task } from './api.ts'
 import TasksPage, { TaskBoard } from './TasksPage.tsx'
 
@@ -79,7 +80,16 @@ const report: Task = {
   stateId: 's1',
   title: 'Write the report',
   description: 'For the monthly review',
+  assigneeId: null,
   createdAt: '2026-12-08T10:00:00.000Z',
+}
+
+const ada: Assignee = {
+  id: 'u1',
+  username: 'ada',
+  active: true,
+  avatarIcon: 'user',
+  avatarColor: 'blue',
 }
 
 type Reply = () => Response | Promise<Response>
@@ -115,6 +125,9 @@ function stubApi({
         const { stateId } = JSON.parse(String(init.body))
         moved.push(`${url.replace('/api/tasks/', '')} ${stateId}`)
         return (move ?? (() => new Response(null, { status: 500 })))()
+      }
+      if (url === '/api/assignees') {
+        return Response.json([ada])
       }
       if (url.startsWith('/api/task-states')) {
         const projectId = new URL(url, 'http://test').searchParams.get(
@@ -434,4 +447,12 @@ test('links each task to its own page', async () => {
 
   const link = await screen.findByRole('link', { name: 'Write the report' })
   expect(link.getAttribute('href')).toBe('#projects/p1/tasks/1')
+})
+
+test('shows who a task is assigned to', async () => {
+  stubApi({ list: () => Response.json([{ ...report, assigneeId: 'u1' }]) })
+
+  render(<TasksPage projects={[website]} />)
+
+  expect(await screen.findByTitle('Assigned to ada')).toBeTruthy()
 })

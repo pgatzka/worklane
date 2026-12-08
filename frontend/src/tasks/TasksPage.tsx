@@ -3,12 +3,14 @@ import type { SubmitEvent } from 'react'
 import {
   createTask,
   DESCRIPTION_MAX_LENGTH,
+  listAssignees,
   listTasks,
   moveTask,
   taskHref,
   TITLE_MAX_LENGTH,
 } from './api.ts'
-import type { Task } from './api.ts'
+import type { Assignee, Task } from './api.ts'
+import Avatar from '../profile/Avatar.tsx'
 import { projectHref, projectSettingsHref } from '../projects/api.ts'
 import type { Project } from '../projects/api.ts'
 import { listTaskStates } from '../taskStates/api.ts'
@@ -264,6 +266,7 @@ export function TaskBoard({ projects, project }: BoardProps) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [types, setTypes] = useState<TaskType[]>([])
   const [states, setStates] = useState<TaskState[]>([])
+  const [assignees, setAssignees] = useState<Assignee[]>([])
   const [moveFailed, setMoveFailed] = useState(false)
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -277,12 +280,14 @@ export function TaskBoard({ projects, project }: BoardProps) {
       listTasks(projectId),
       listTaskTypes(projectId),
       listTaskStates(projectId),
+      listAssignees(),
     ]).then(
-      ([loadedTasks, loadedTypes, loadedStates]) => {
+      ([loadedTasks, loadedTypes, loadedStates, loadedAssignees]) => {
         if (!ignore) {
           setTasks(loadedTasks)
           setTypes(loadedTypes)
           setStates(loadedStates)
+          setAssignees(loadedAssignees)
           setLoad('ready')
         }
       },
@@ -398,6 +403,9 @@ export function TaskBoard({ projects, project }: BoardProps) {
                 : projectById.get(task.projectId)
               const type = typeById.get(task.typeId)
               const state = states.find((each) => each.id === task.stateId)
+              const assignee = assignees.find(
+                (each) => each.id === task.assigneeId,
+              )
               // The state the task is in, and those its workflow lets it
               // move to from there.
               const moves = type?.workflow.transitions.filter(
@@ -426,6 +434,20 @@ export function TaskBoard({ projects, project }: BoardProps) {
                         >
                           {taskProject.name}
                         </a>
+                      )}
+                      {assignee && (
+                        <span
+                          className="tasks-item-assignee"
+                          title={`Assigned to ${assignee.username}`}
+                        >
+                          <Avatar
+                            icon={assignee.avatarIcon}
+                            color={assignee.avatarColor}
+                          />
+                          <span className="tasks-item-assignee-name">
+                            {assignee.username}
+                          </span>
+                        </span>
                       )}
                       {state && (
                         <select

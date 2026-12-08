@@ -115,6 +115,22 @@
   color: var(--text);
 }
 
+/* Who the task is assigned to: the icon of the account and its name. */
+.tasks-item-assignee {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.tasks-item-assignee-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tasks-item-project {
   min-width: 0;
   overflow: hidden;

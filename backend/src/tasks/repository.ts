@@ -16,7 +16,7 @@ export type NewTask = {
 }
 
 export type TaskChanges = Partial<
-  Pick<Task, 'typeId' | 'stateId' | 'title' | 'description'>
+  Pick<Task, 'typeId' | 'stateId' | 'title' | 'description' | 'assigneeId'>
 >
 
 export type TaskRepository = {
@@ -25,7 +25,8 @@ export type TaskRepository = {
   /**
    * Gives the task its key: the key of the project, a hyphen and the next
    * number of the project's counter, which no other task gets, also after
-   * this one is deleted. actorId is the user who creates the task.
+   * this one is deleted. The task is assigned to nobody. actorId is the
+   * user who creates the task.
    */
   create(task: NewTask, actorId: string): Promise<Task>
   /** Returns undefined when there is no such task. */

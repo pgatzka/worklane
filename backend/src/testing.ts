@@ -130,6 +130,7 @@ export function memoryTasks(
         updatedAt: NOW,
         updatedBy: actorId,
         key: `${projectKey(task.projectId)}-${number}`,
+        assigneeId: null,
         ...task,
       }
       stored.push(added)

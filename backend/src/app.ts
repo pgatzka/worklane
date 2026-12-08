@@ -33,6 +33,7 @@ const taskSchema = {
     'stateId',
     'title',
     'description',
+    'assigneeId',
     'createdAt',
   ],
   properties: {
@@ -44,7 +45,23 @@ const taskSchema = {
     stateId: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
+    // The user the task is assigned to; null when it is nobody.
+    assigneeId: { type: 'string', nullable: true },
     createdAt: { type: 'string', format: 'date-time' },
+  },
+} as const
+
+// A user as the picker of an assignee shows them.
+const assigneeSchema = {
+  type: 'object',
+  required: ['id', 'username', 'active', 'avatarIcon', 'avatarColor'],
+  properties: {
+    id: { type: 'string' },
+    username: { type: 'string' },
+    // false: the account cannot sign in, and gets no further tasks.
+    active: { type: 'boolean' },
+    avatarIcon: { type: 'string' },
+    avatarColor: { type: 'string' },
   },
 } as const
 
@@ -104,10 +121,13 @@ const changedTaskSchema = {
     stateId: { type: 'string', format: 'uuid' },
     title: newTaskSchema.properties.title,
     description: { type: 'string', maxLength: DESCRIPTION_MAX_LENGTH },
+    // null: the task is assigned to nobody.
+    assigneeId: { type: 'string', format: 'uuid', nullable: true },
   },
 } as const
 
 type ChangedTaskBody = {
+  assigneeId?: string | null
   typeId?: string
   stateId?: string
   title?: string
@@ -159,6 +179,14 @@ export function buildApp({
   registerProjectRoutes(app, projects)
   registerTaskTypeRoutes(app, taskTypes, taskStates, projects)
   registerTaskStateRoutes(app, taskStates, taskTypes, projects)
+
+  // Every account, for assigning tasks: those that are active can get
+  // one, the others may still have some.
+  app.get(
+    '/api/assignees',
+    { schema: { response: { 200: { type: 'array', items: assigneeSchema } } } },
+    () => users.list(),
+  )
 
   // All tasks, or with ?projectId= the tasks of one project.
   app.get<{ Querystring: { projectId?: string } }>(
@@ -235,7 +263,8 @@ export function buildApp({
     },
   )
 
-  // Changes the title, the description, the type or the state of a task.
+  // Changes the title, the description, the assignee, the type or the
+  // state of a task. Only an active account can get a task.
   // The state only changes along a transition of the workflow of the type,
   // and a task that gets another type starts in the start state of its
   // workflow.
@@ -253,8 +282,18 @@ export function buildApp({
       if (!task) {
         throw httpError(404, 'There is no such task.')
       }
-      const { typeId, stateId, title, description } = request.body
+      const { typeId, stateId, title, description, assigneeId } = request.body
       const changes: TaskChanges = {}
+      if (assigneeId !== undefined && assigneeId !== task.assigneeId) {
+        if (assigneeId !== null && !(await users.find(assigneeId))?.active) {
+          throw httpError(
+            400,
+            'There is no such active account.',
+            'unknown_assignee',
+          )
+        }
+        changes.assigneeId = assigneeId
+      }
       if (title !== undefined) {
         changes.title = title.trim()
       }

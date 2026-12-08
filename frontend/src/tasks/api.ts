@@ -1,4 +1,5 @@
 import { request } from '../api/http.ts'
+import type { User } from '../auth/api.ts'
 
 export type Task = {
   id: string
@@ -15,8 +16,19 @@ export type Task = {
   stateId: string
   title: string
   description: string
+  /** The id of the user the task is assigned to; null when it is nobody. */
+  assigneeId: string | null
   createdAt: string
 }
+
+/**
+ * A user as a task names them. Only an active one can get a task; one who
+ * is not may still have some.
+ */
+export type Assignee = Pick<
+  User,
+  'id' | 'username' | 'active' | 'avatarIcon' | 'avatarColor'
+>
 
 /** A new task gets the start state of the workflow of its type. */
 export type NewTask = Pick<
@@ -35,7 +47,7 @@ export type TaskDetail = Task & {
 }
 
 export type TaskChanges = Partial<
-  Pick<Task, 'typeId' | 'stateId' | 'title' | 'description'>
+  Pick<Task, 'typeId' | 'stateId' | 'title' | 'description' | 'assigneeId'>
 >
 
 /** The address of the page of a task. */
@@ -56,6 +68,11 @@ export function createTask(task: NewTask): Promise<Task> {
   return request('/api/tasks', { method: 'POST', body: task })
 }
 
+/** Every account, by username. */
+export function listAssignees(): Promise<Assignee[]> {
+  return request('/api/assignees')
+}
+
 /** Fails with the status 404 when there is no such task. */
 export function getTask(id: string): Promise<TaskDetail> {
   return request(`/api/tasks/${id}`)
@@ -65,7 +82,9 @@ export function getTask(id: string): Promise<TaskDetail> {
  * Changes the given fields of a task. A new state fails with the code
  * not_allowed when the workflow of the type has no transition from the
  * state of the task to that one. A new type puts the task into the start
- * state of its workflow, so it cannot be sent together with a state.
+ * state of its workflow, so it cannot be sent together with a state. A
+ * new assignee fails with the code unknown_assignee when the account is
+ * not active.
  */
 export function updateTask(
   id: string,

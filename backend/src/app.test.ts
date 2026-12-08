@@ -44,6 +44,7 @@ test('creates a task and returns it', async () => {
     stateId: '00000004-0000-4000-8000-000000000000',
     title: 'Write the report',
     description: 'For the monthly review',
+    assigneeId: null,
     createdAt: '2026-12-08T10:00:00.000Z',
   })
 })
@@ -506,4 +507,79 @@ test('keeps the key of a task that changes', async () => {
   })
 
   expect(response.json().key).toBe('P0-1')
+})
+
+test('assigns a task to a user and to nobody again', async () => {
+  const api = buildTestApp()
+  await createTask(api, { title: 'Ok' })
+  const [task] = api.tasks.stored
+  const [creator] = api.users.stored
+  expect(task.assigneeId).toBeNull()
+
+  const assigned = await changeTask(api, task.id, { assigneeId: creator.id })
+
+  expect(assigned.statusCode).toBe(200)
+  expect(assigned.json().assigneeId).toBe(creator.id)
+  expect(api.tasks.stored[0].assigneeId).toBe(creator.id)
+
+  const unassigned = await changeTask(api, task.id, { assigneeId: null })
+
+  expect(unassigned.statusCode).toBe(200)
+  expect(unassigned.json().assigneeId).toBeNull()
+  expect(api.tasks.stored[0].assigneeId).toBeNull()
+})
+
+test.each([
+  ['a user that does not exist', false],
+  ['an account that is not active', true],
+])('does not assign a task to %s', async (_name, inactive) => {
+  const api = buildTestApp()
+  await createTask(api, { title: 'Ok' })
+  const [task] = api.tasks.stored
+  const [creator] = api.users.stored
+  if (inactive) {
+    await api.users.setActive(creator.id, false, creator.id)
+  }
+
+  const response = await changeTask(api, task.id, {
+    assigneeId: inactive ? creator.id : UNKNOWN_ID,
+  })
+
+  expect(response.statusCode).toBe(400)
+  expect(response.json().code).toBe('unknown_assignee')
+  expect(api.tasks.stored[0].assigneeId).toBeNull()
+})
+
+test('does not take the assignee of a new task from the request', async () => {
+  const api = buildTestApp()
+
+  const response = await createTask(api, {
+    title: 'Ok',
+    assigneeId: UNKNOWN_ID,
+  })
+
+  expect(response.statusCode).toBe(201)
+  expect(response.json().assigneeId).toBeNull()
+})
+
+test('lists every account for assigning, without what is private', async () => {
+  const api = buildTestApp()
+  const headers = await signedIn(api)
+  const [user] = api.users.stored
+
+  const response = await api.app.inject({
+    method: 'GET',
+    url: '/api/assignees',
+    headers,
+  })
+
+  expect(response.json()).toEqual([
+    {
+      id: user.id,
+      username: user.username,
+      active: true,
+      avatarIcon: 'user',
+      avatarColor: 'blue',
+    },
+  ])
 })

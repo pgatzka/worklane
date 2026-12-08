@@ -78,6 +78,13 @@
       "when": 1796766503028,
       "tag": "0010_add_task_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796766700287,
+      "tag": "0011_add_task_assignee",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Project } from '../projects/api.ts'
 import type { TaskState } from '../taskStates/api.ts'
 import type { TaskType } from '../taskTypes/api.ts'
+import type { Assignee } from './api.ts'
 import type { TaskDetail } from './api.ts'
 import TaskPage from './TaskPage.tsx'
 
@@ -62,11 +63,21 @@ const report: TaskDetail = {
   stateId: 's1',
   title: 'Write the report',
   description: 'For the monthly review',
+  assigneeId: null,
   createdAt: '2026-12-08T10:00:00.000Z',
   createdBy: { id: 'u1', username: 'ada' },
   updatedAt: '2026-12-08T11:00:00.000Z',
   updatedBy: null,
 }
+
+const ada: Assignee = {
+  id: 'u1',
+  username: 'ada',
+  active: true,
+  avatarIcon: 'user',
+  avatarColor: 'blue',
+}
+const grace: Assignee = { ...ada, id: 'u2', username: 'grace', active: false }
 
 type Reply = () => Response
 
@@ -83,6 +94,9 @@ function stubApi({
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.startsWith('/api/task-types')) {
         return Response.json([taskType, bugType])
+      }
+      if (url === '/api/assignees') {
+        return Response.json([ada, grace])
       }
       if (url.startsWith('/api/task-states')) {
         return Response.json([open, done])
@@ -278,4 +292,59 @@ test('keeps the task when the delete is not confirmed', async () => {
 
   expect(screen.queryByRole('button', { name: 'Delete task' })).toBeNull()
   expect(sent).toEqual([])
+})
+
+test('is assigned to nobody at first and offers the active accounts', async () => {
+  stubApi()
+
+  await renderPage()
+
+  const picker = screen.getByLabelText('Assignee') as HTMLSelectElement
+  expect(picker.value).toBe('')
+  expect([...picker.options].map((option) => option.text)).toEqual([
+    'Unassigned',
+    'ada',
+  ])
+})
+
+test('assigns the task and takes the assignment away again', async () => {
+  const sent = stubApi({
+    change: () => Response.json({ ...report, assigneeId: 'u1' }),
+  })
+  await renderPage()
+
+  fireEvent.change(screen.getByLabelText('Assignee'), {
+    target: { value: 'u1' },
+  })
+
+  await screen.findByRole('option', { name: 'ada', selected: true })
+  stubApi({ change: () => Response.json(report) }).push(...sent)
+  fireEvent.change(screen.getByLabelText('Assignee'), { target: { value: '' } })
+
+  await screen.findByRole('option', { name: 'Unassigned', selected: true })
+  expect(sent).toEqual(['PATCH {"assigneeId":"u1"}'])
+})
+
+test('keeps showing an assignee whose account is not active', async () => {
+  stubApi({ task: () => Response.json({ ...report, assigneeId: 'u2' }) })
+
+  await renderPage()
+
+  expect(
+    screen.getByRole('option', { name: 'grace (inactive)', selected: true }),
+  ).toBeTruthy()
+})
+
+test('says so when the assignee cannot be changed', async () => {
+  stubApi()
+  await renderPage()
+
+  fireEvent.change(screen.getByLabelText('Assignee'), {
+    target: { value: 'u1' },
+  })
+
+  expect(await screen.findByText('Could not change the assignee')).toBeTruthy()
+  expect((screen.getByLabelText('Assignee') as HTMLSelectElement).value).toBe(
+    '',
+  )
 })

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode, SubmitEvent } from 'react'
 import { ApiError } from '../api/http.ts'
 import { projectHref } from '../projects/api.ts'
+import Avatar from '../profile/Avatar.tsx'
 import type { Project } from '../projects/api.ts'
 import { ProjectNotFound } from '../projects/ProjectPage.tsx'
 import { listTaskStates } from '../taskStates/api.ts'
@@ -14,10 +15,11 @@ import {
   deleteTask,
   DESCRIPTION_MAX_LENGTH,
   getTask,
+  listAssignees,
   TITLE_MAX_LENGTH,
   updateTask,
 } from './api.ts'
-import type { Person, TaskChanges, TaskDetail } from './api.ts'
+import type { Assignee, Person, TaskChanges, TaskDetail } from './api.ts'
 import '../projects/ProjectsPage.css'
 import './TasksPage.css'
 import './TaskPage.css'
@@ -28,7 +30,7 @@ type Props = {
   taskId: string
 }
 
-type Failure = 'state' | 'type' | 'save' | 'delete'
+type Failure = 'state' | 'type' | 'assignee' | 'save' | 'delete'
 
 const FAILURES: Record<Failure, { title: string; text: string }> = {
   state: {
@@ -38,6 +40,10 @@ const FAILURES: Record<Failure, { title: string; text: string }> = {
   type: {
     title: 'Could not change the type',
     text: 'The task has the type it had. Check your connection and try again.',
+  },
+  assignee: {
+    title: 'Could not change the assignee',
+    text: 'The task is assigned as it was. Check your connection, or reload the page in case the account was deactivated, and try again.',
   },
   save: {
     title: 'Could not save the task',
@@ -153,6 +159,7 @@ type Loaded = {
   task: TaskDetail
   types: TaskType[]
   states: TaskState[]
+  assignees: Assignee[]
 }
 
 /** One task of a project: what it is, and the controls to work on it. */
@@ -177,14 +184,15 @@ export default function TaskPage({ project, taskId }: Props) {
       getTask(taskId),
       listTaskTypes(projectId),
       listTaskStates(projectId),
+      listAssignees(),
     ]).then(
-      ([task, types, states]) => {
+      ([task, types, states, assignees]) => {
         if (ignore) {
           return
         }
         // The address names the project of the task.
         if (task.projectId === projectId) {
-          setLoaded({ task, types, states })
+          setLoaded({ task, types, states, assignees })
           setLoad('ready')
         } else {
           setLoad('missing')
@@ -269,7 +277,12 @@ export default function TaskPage({ project, taskId }: Props) {
     )
   }
 
-  const { task, types, states } = loaded
+  const { task, types, states, assignees } = loaded
+  const assignee = assignees.find((each) => each.id === task.assigneeId)
+  // Those who can get the task, and the one who has it.
+  const assigneeOptions = assignees.filter(
+    (each) => each.active || each.id === task.assigneeId,
+  )
   const type = types.find((each) => each.id === task.typeId)
   const state = states.find((each) => each.id === task.stateId)
   // The state the task is in, and those its workflow lets it move to from
@@ -290,7 +303,7 @@ export default function TaskPage({ project, taskId }: Props) {
     setFailure(undefined)
     try {
       const changed = await updateTask(task.id, changes)
-      setLoaded({ task: changed, types, states })
+      setLoaded({ task: changed, types, states, assignees })
       return true
     } catch {
       setFailure(kind)
@@ -415,12 +428,45 @@ export default function TaskPage({ project, taskId }: Props) {
             </div>
             <div className="task-detail">
               <dt>
+                <label htmlFor="task-assignee">Assignee</label>
+              </dt>
+              <dd>
+                {assignee && (
+                  <Avatar
+                    icon={assignee.avatarIcon}
+                    color={assignee.avatarColor}
+                  />
+                )}
+                <select
+                  id="task-assignee"
+                  className="input task-select"
+                  value={task.assigneeId ?? ''}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void change(
+                      { assigneeId: event.target.value || null },
+                      'assignee',
+                    )
+                  }
+                >
+                  <option value="">Unassigned</option>
+                  {assigneeOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.username}
+                      {option.active ? '' : ' (inactive)'}
+                    </option>
+                  ))}
+                </select>
+              </dd>
+            </div>
+            <div className="task-detail">
+              <dt>
                 <label htmlFor="task-type">Type</label>
               </dt>
               <dd>
                 <select
                   id="task-type"
-                  className="input task-type-select"
+                  className="input task-select"
                   value={task.typeId}
                   disabled={busy}
                   aria-describedby={
