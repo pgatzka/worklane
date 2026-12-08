@@ -1,0 +1,105 @@
+/* Layout of the page of one task only. Reusable styles live in src/theme,
+   the page frame in src/layout, the header in the styles of the projects. */
+
+/* Edit and Delete, at the end of the row of the title. */
+.task-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.task-actions svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.task-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.task-section-title {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.task-description {
+  margin: 0;
+  white-space: pre-wrap;
+  /* A description without spaces must not widen the page. */
+  overflow-wrap: anywhere;
+}
+
+.task-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.task-edit-description {
+  min-height: 12rem;
+  resize: vertical;
+}
+
+.task-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* The fields of the task: the name of each above its value. */
+.task-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.task-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.task-detail dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.task-detail dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-type-select {
+  width: auto;
+  max-width: 100%;
+  height: 2rem;
+  padding: 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.task-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.task-skeleton-title {
+  width: 40%;
+  height: 1.75rem;
+}
+
+.task-skeleton-text {
+  width: 70%;
+  height: 1rem;
+}

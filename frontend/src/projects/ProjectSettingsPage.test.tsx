@@ -28,14 +28,17 @@ const task: TaskType = {
   id: 't1',
   projectId: 'p1',
   name: 'Task',
+  description: 'Something to do.',
   color: 'blue',
   icon: 'square-check',
   taskCount: 2,
+  workflow: { startStateId: 's1', stateIds: ['s1', 's2'], transitions: [] },
 }
 const bug: TaskType = {
+  ...task,
   id: 't2',
-  projectId: 'p1',
   name: 'Bug',
+  description: '',
   color: 'red',
   icon: 'bug',
   taskCount: 0,
@@ -134,7 +137,13 @@ test('adds a task type with the chosen icon and color', async () => {
   expect(calls).toEqual([
     {
       route: 'POST /api/task-types',
-      body: { projectId: 'p1', name: 'Bug', color: 'red', icon: 'bug' },
+      body: {
+        projectId: 'p1',
+        name: 'Bug',
+        description: '',
+        color: 'red',
+        icon: 'bug',
+      },
     },
   ])
   expect(screen.queryByRole('form', { name: 'Add a task type' })).toBeNull()
@@ -189,7 +198,12 @@ test('edits a task type in its row', async () => {
   expect(calls).toEqual([
     {
       route: 'PATCH /api/task-types/t1',
-      body: { name: 'Story', color: 'green', icon: 'square-check' },
+      body: {
+        name: 'Story',
+        description: 'Something to do.',
+        color: 'green',
+        icon: 'square-check',
+      },
     },
   ])
 })

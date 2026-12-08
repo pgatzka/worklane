@@ -29,14 +29,6 @@ async function changeState(api: TestApp, id: string, payload: object) {
   })
 }
 
-async function makeDefault(api: TestApp, id: string) {
-  return api.app.inject({
-    method: 'POST',
-    url: `/api/task-states/${id}/make-default`,
-    headers: await signedIn(api),
-  })
-}
-
 async function deleteState(api: TestApp, id: string) {
   return api.app.inject({
     method: 'DELETE',
@@ -88,8 +80,8 @@ test('creates a task state and returns it', async () => {
     id: '00000004-0000-4000-8000-000000000003',
     projectId: api.projects.stored[0].id,
     name: 'In review',
+    description: '',
     type: 'in_progress',
-    isDefault: false,
     taskCount: 0,
   })
   expect(api.taskStates.stored[3]).toMatchObject({
@@ -110,6 +102,10 @@ test.each([
   ['a missing name', { type: 'open' }],
   ['a blank name', { name: '   ', type: 'open' }],
   ['a name that is too long', { name: 'x'.repeat(51), type: 'open' }],
+  [
+    'a description that is too long',
+    { name: 'Later', type: 'open', description: 'x'.repeat(501) },
+  ],
   ['a missing type', { name: 'Later' }],
   ['a type that does not exist', { name: 'Later', type: 'blocked' }],
   ['a project that does not exist', { ...review, projectId: UNKNOWN_ID }],
@@ -122,17 +118,24 @@ test.each([
   expect(names(api)).toEqual(['Open', 'In progress', 'Done'])
 })
 
-test('does not let a new task state be the default', async () => {
+test('keeps the description of a task state, trimmed', async () => {
   const api = buildTestApp()
 
   const response = await createState(api, {
-    name: 'Backlog',
-    type: 'open',
-    isDefault: true,
+    ...review,
+    description: ' Somebody else checks the work. ',
   })
 
-  expect(response.statusCode).toBe(201)
-  expect(api.taskStates.stored[3].isDefault).toBe(false)
+  expect(response.json().description).toBe('Somebody else checks the work.')
+})
+
+test('puts a new task state into no workflow', async () => {
+  const api = buildTestApp()
+
+  const response = await createState(api, review)
+
+  const [type] = await api.taskTypes.list()
+  expect(type.workflow.stateIds).not.toContain(response.json().id)
 })
 
 test('rejects a name that the project has, whatever the case', async () => {
@@ -205,6 +208,7 @@ test('changes a task state', async () => {
 
   const response = await changeState(api, inProgress.id, {
     name: 'Doing',
+    description: 'Somebody works on it.',
     type: 'open',
   })
 
@@ -212,12 +216,13 @@ test('changes a task state', async () => {
   expect(response.json()).toMatchObject({ name: 'Doing', type: 'open' })
   expect(api.taskStates.stored[1]).toMatchObject({
     name: 'Doing',
+    description: 'Somebody works on it.',
     type: 'open',
     updatedBy: api.users.stored[0].id,
   })
 })
 
-test('renames the default state and the last done state', async () => {
+test('renames a start state and the last done state', async () => {
   const api = buildTestApp()
   const { open, done } = await withProject(api)
 
@@ -232,7 +237,7 @@ test('renames the default state and the last done state', async () => {
   expect(names(api)).toEqual(['New', 'In progress', 'Closed'])
 })
 
-test('does not map the default state to another type', async () => {
+test('does not map the start state of a workflow to another type', async () => {
   const api = buildTestApp()
   const { open } = await withProject(api)
 
@@ -242,7 +247,7 @@ test('does not map the default state to another type', async () => {
   })
 
   expect(response.statusCode).toBe(409)
-  expect(response.json().code).toBe('is_default')
+  expect(response.json().code).toBe('is_start')
   expect(api.taskStates.stored[0].type).toBe('open')
 })
 
@@ -260,10 +265,34 @@ test('does not map the last done state to another type', async () => {
   expect(api.taskStates.stored[2].type).toBe('done')
 })
 
-test('maps a done state to another type when one more is done', async () => {
+test('does not map the only done state of a workflow to another type', async () => {
+  const api = buildTestApp()
+  const { done } = await withProject(api)
+  // The project has one more done state, but the workflow does not.
+  await createState(api, { name: 'Cancelled', type: 'done' })
+
+  const response = await changeState(api, done.id, {
+    name: 'Done',
+    type: 'open',
+  })
+
+  expect(response.statusCode).toBe(409)
+  expect(response.json().code).toBe('last_done')
+})
+
+test('maps a done state to another type when its workflows have one more', async () => {
   const api = buildTestApp()
   const { done } = await withProject(api)
   await createState(api, { name: 'Cancelled', type: 'done' })
+  const [type] = await api.taskTypes.list()
+  await api.taskTypes.setWorkflow(
+    type.id,
+    {
+      ...type.workflow,
+      stateIds: [...type.workflow.stateIds, api.taskStates.stored[3].id],
+    },
+    api.users.stored[0].id,
+  )
 
   const response = await changeState(api, done.id, {
     name: 'Done',
@@ -294,45 +323,6 @@ test('answers 404 when a state that does not exist is changed', async () => {
   expect(response.statusCode).toBe(404)
 })
 
-test('makes another open state the default', async () => {
-  const api = buildTestApp()
-  const { open } = await withProject(api)
-  await createState(api, { name: 'Backlog', type: 'open' })
-  const backlog = api.taskStates.stored[3]
-
-  const response = await makeDefault(api, backlog.id)
-
-  expect(response.statusCode).toBe(200)
-  expect(response.json()).toMatchObject({ id: backlog.id, isDefault: true })
-  expect(api.taskStates.stored.filter((state) => state.isDefault)).toEqual([
-    backlog,
-  ])
-  expect(open.isDefault).toBe(false)
-})
-
-test('leaves the default of another project alone', async () => {
-  const api = buildTestApp()
-  await addProject(api, 'Website')
-  const app = await addProject(api, 'App')
-  await createState(api, { name: 'Backlog', type: 'open' })
-
-  await makeDefault(api, api.taskStates.stored[6].id)
-
-  const states = await listStates(api, `?projectId=${app.id}`)
-  expect(states.filter((state) => state.isDefault)).toHaveLength(1)
-})
-
-test('does not make a state the default that is not open', async () => {
-  const api = buildTestApp()
-  const { open, done } = await withProject(api)
-
-  const response = await makeDefault(api, done.id)
-
-  expect(response.statusCode).toBe(409)
-  expect(response.json().code).toBe('not_open')
-  expect(open.isDefault).toBe(true)
-})
-
 test('deletes a task state', async () => {
   const api = buildTestApp()
   const { inProgress } = await withProject(api)
@@ -343,7 +333,21 @@ test('deletes a task state', async () => {
   expect(names(api)).toEqual(['Open', 'Done'])
 })
 
-test('does not delete the default state', async () => {
+test('takes a deleted state out of the workflows', async () => {
+  const api = buildTestApp()
+  const { open, inProgress, done } = await withProject(api)
+
+  await deleteState(api, inProgress.id)
+
+  const [type] = await api.taskTypes.list()
+  expect(type.workflow.stateIds).toEqual([open.id, done.id])
+  expect(type.workflow.transitions).toEqual([
+    { fromStateId: open.id, toStateId: done.id, description: '' },
+    { fromStateId: done.id, toStateId: open.id, description: '' },
+  ])
+})
+
+test('does not delete the start state of a workflow', async () => {
   const api = buildTestApp()
   const { open } = await withProject(api)
   await createState(api, { name: 'Backlog', type: 'open' })
@@ -351,7 +355,20 @@ test('does not delete the default state', async () => {
   const response = await deleteState(api, open.id)
 
   expect(response.statusCode).toBe(409)
-  expect(response.json().code).toBe('is_default')
+  expect(response.json().code).toBe('is_start')
+  expect(names(api)).toContain('Open')
+})
+
+test('does not delete the last open state', async () => {
+  const api = buildTestApp()
+  const { open } = await withProject(api)
+  // Without a task type no workflow starts with the state.
+  await api.taskTypes.delete(api.taskTypes.stored[0].id)
+
+  const response = await deleteState(api, open.id)
+
+  expect(response.statusCode).toBe(409)
+  expect(response.json().code).toBe('last_open')
   expect(names(api)).toContain('Open')
 })
 

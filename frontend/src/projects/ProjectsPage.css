@@ -234,6 +234,23 @@
   overflow-wrap: anywhere;
 }
 
+/* The description of an entry, under its name. */
+.settings-item-note {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.settings-item-link {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+/* A description of a sentence or two. */
+.settings-note {
+  min-height: 3.5rem;
+}
+
 .settings-item-count {
   flex-shrink: 0;
   margin-right: var(--space-2);
@@ -274,17 +291,6 @@
 .states-item-type {
   flex-shrink: 0;
   width: 6.5rem;
-}
-
-.states-item-default {
-  margin-left: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-}
-
-.states-item-make-default {
-  flex-shrink: 0;
-  font-size: var(--text-sm);
 }
 
 .states-type-choice {

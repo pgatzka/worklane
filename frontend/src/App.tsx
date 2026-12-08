@@ -11,9 +11,11 @@ import ProjectPage from './projects/ProjectPage.tsx'
 import ProjectSettingsPage from './projects/ProjectSettingsPage.tsx'
 import ProjectsPage from './projects/ProjectsPage.tsx'
 import { useProjects } from './projects/useProjects.ts'
+import TaskPage from './tasks/TaskPage.tsx'
 import TasksPage from './tasks/TasksPage.tsx'
 import ThemePreview from './ThemePreview.tsx'
 import UsersPage from './users/UsersPage.tsx'
+import WorkflowPage from './workflows/WorkflowPage.tsx'
 
 function subscribeToHash(notify: () => void) {
   window.addEventListener('hashchange', notify)
@@ -62,9 +64,14 @@ function Workspace({
   } else if (hash.startsWith(PROJECT_HASH)) {
     page = 'project'
   }
-  // #projects/<id> is the project, #projects/<id>/settings its settings.
-  const [openProjectId, projectView] =
+  // #projects/<id> is the project, #projects/<id>/tasks/<taskId> one of its
+  // tasks, #projects/<id>/settings its settings, and
+  // #projects/<id>/settings/workflows/<typeId> the workflow of one of its
+  // task types.
+  const [openProjectId, projectView, viewPart, workflowTypeId] =
     page === 'project' ? hash.slice(PROJECT_HASH.length).split('/') : []
+  const showsWorkflow = projectView === 'settings' && viewPart === 'workflows'
+  const showsTask = projectView === 'tasks' && viewPart !== undefined
   const openProject = projects.find((project) => project.id === openProjectId)
   const showsProjects =
     page === 'tasks' || page === 'projects' || page === 'project'
@@ -116,16 +123,38 @@ function Workspace({
           onToggleFavorite={toggleFavorite}
         />
       )}
-      {load === 'ready' && page === 'project' && projectView === 'settings' && (
-        <ProjectSettingsPage project={openProject} onChanged={replace} />
-      )}
-      {load === 'ready' && page === 'project' && projectView !== 'settings' && (
-        <ProjectPage
+      {load === 'ready' && page === 'project' && showsWorkflow && (
+        <WorkflowPage
+          // Another type starts with its own workflow.
+          key={workflowTypeId}
           project={openProject}
-          projects={projects}
-          onToggleFavorite={toggleFavorite}
+          typeId={workflowTypeId}
         />
       )}
+      {load === 'ready' &&
+        page === 'project' &&
+        projectView === 'settings' &&
+        !showsWorkflow && (
+          <ProjectSettingsPage project={openProject} onChanged={replace} />
+        )}
+      {load === 'ready' && page === 'project' && showsTask && (
+        <TaskPage
+          // Another task starts with its own fields.
+          key={viewPart}
+          project={openProject}
+          taskId={viewPart}
+        />
+      )}
+      {load === 'ready' &&
+        page === 'project' &&
+        projectView !== 'settings' &&
+        !showsTask && (
+          <ProjectPage
+            project={openProject}
+            projects={projects}
+            onToggleFavorite={toggleFavorite}
+          />
+        )}
       {page === 'users' && <UsersPage currentUser={user} />}
       {page === 'profile' && (
         <ProfilePage user={user} onChanged={onUserChanged} />

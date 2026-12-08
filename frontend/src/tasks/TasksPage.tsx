@@ -5,6 +5,7 @@ import {
   DESCRIPTION_MAX_LENGTH,
   listTasks,
   moveTask,
+  taskHref,
   TITLE_MAX_LENGTH,
 } from './api.ts'
 import type { Task } from './api.ts'
@@ -28,8 +29,6 @@ type FormProps = BoardProps & {
   /** The task types of the projects; empty until typesReady. */
   types: TaskType[]
   typesReady: boolean
-  /** The task states of the projects, in order; empty until typesReady. */
-  states: TaskState[]
   onCreated: (task: Task) => void
 }
 
@@ -38,7 +37,6 @@ function CreateTaskForm({
   project,
   types,
   typesReady,
-  states,
   onCreated,
 }: FormProps) {
   // With a single project there is nothing to choose.
@@ -48,7 +46,6 @@ function CreateTaskForm({
   const [projectMissing, setProjectMissing] = useState(false)
   const [chosenTypeId, setChosenTypeId] = useState('')
   const [typeMissing, setTypeMissing] = useState(false)
-  const [chosenStateId, setChosenStateId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [titleMissing, setTitleMissing] = useState(false)
@@ -68,13 +65,6 @@ function CreateTaskForm({
     typeOptions.find((option) => option.id === chosenTypeId) ??
     (typeOptions.length === 1 ? typeOptions[0] : undefined)
   const noTypes = projectId !== '' && typesReady && typeOptions.length === 0
-
-  // A new task is in the default state of its project unless another one
-  // is chosen.
-  const stateOptions = states.filter((each) => each.projectId === projectId)
-  const state =
-    stateOptions.find((option) => option.id === chosenStateId) ??
-    stateOptions.find((option) => option.isDefault)
 
   let typePlaceholder = 'Choose a type'
   if (projectId === '') {
@@ -114,7 +104,6 @@ function CreateTaskForm({
         await createTask({
           projectId,
           typeId: type.id,
-          stateId: state?.id,
           title,
           description,
         }),
@@ -205,26 +194,6 @@ function CreateTaskForm({
             </span>
           )
         )}
-      </label>
-      <label className="field">
-        <span className="field-label">State</span>
-        <select
-          className="input"
-          value={state?.id ?? ''}
-          disabled={stateOptions.length === 0}
-          onChange={(event) => setChosenStateId(event.target.value)}
-        >
-          {stateOptions.length === 0 && (
-            <option value="" disabled>
-              {projectId === '' ? 'Choose a project first' : 'Loading…'}
-            </option>
-          )}
-          {stateOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
       </label>
       <label className="field">
         <span className="field-label">Title</span>
@@ -329,7 +298,8 @@ export function TaskBoard({ projects, project }: BoardProps) {
   }, [attempt, projectId])
 
   // Shows the task in the new state at once, and in the old one again
-  // when the server does not take the change.
+  // when the server does not take the change. That also happens when the
+  // workflow changed since the page was loaded.
   async function move(task: Task, stateId: string) {
     function show(shownStateId: string) {
       setTasks((current) =>
@@ -362,7 +332,6 @@ export function TaskBoard({ projects, project }: BoardProps) {
             project={project}
             types={types}
             typesReady={load === 'ready'}
-            states={states}
             onCreated={(task) => setTasks((current) => [task, ...current])}
           />
         ) : (
@@ -415,8 +384,8 @@ export function TaskBoard({ projects, project }: BoardProps) {
           <div className="alert alert-danger" role="alert">
             <span className="alert-title">Could not change the state</span>
             <span>
-              The task is in the state it was in. Check your connection and try
-              again.
+              The task is in the state it was in. Check your connection, or
+              reload the page in case the workflow changed, and try again.
             </span>
           </div>
         )}
@@ -428,16 +397,26 @@ export function TaskBoard({ projects, project }: BoardProps) {
                 ? undefined
                 : projectById.get(task.projectId)
               const type = typeById.get(task.typeId)
-              const taskStates = states.filter(
-                (each) => each.projectId === task.projectId,
+              const state = states.find((each) => each.id === task.stateId)
+              // The state the task is in, and those its workflow lets it
+              // move to from there.
+              const moves = type?.workflow.transitions.filter(
+                (transition) => transition.fromStateId === task.stateId,
               )
-              const state = taskStates.find((each) => each.id === task.stateId)
+              const stateOptions = states.filter(
+                (each) =>
+                  each.id === task.stateId ||
+                  moves?.some((move) => move.toStateId === each.id),
+              )
               return (
                 <li key={task.id} className="tasks-item">
                   <div className="tasks-item-header">
                     <div className="tasks-item-heading">
                       {type && <TaskTypeIcon type={type} label={type.name} />}
-                      <h3 className="tasks-item-title">{task.title}</h3>
+                      <span className="tasks-item-key mono">{task.key}</span>
+                      <h3 className="tasks-item-title">
+                        <a href={taskHref(task)}>{task.title}</a>
+                      </h3>
                     </div>
                     <div className="tasks-item-meta">
                       {taskProject && (
@@ -453,12 +432,13 @@ export function TaskBoard({ projects, project }: BoardProps) {
                           className="input tasks-item-state"
                           data-type={state.type}
                           aria-label={`State of ${task.title}`}
+                          title={state.description || undefined}
                           value={state.id}
                           onChange={(event) =>
                             void move(task, event.target.value)
                           }
                         >
-                          {taskStates.map((option) => (
+                          {stateOptions.map((option) => (
                             <option key={option.id} value={option.id}>
                               {option.name}
                             </option>

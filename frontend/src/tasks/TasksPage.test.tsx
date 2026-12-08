@@ -25,9 +25,16 @@ const taskOfWebsite: TaskType = {
   id: 't1',
   projectId: 'p1',
   name: 'Task',
+  description: '',
   color: 'blue',
   icon: 'square-check',
   taskCount: 0,
+  // A task can be finished, but not opened again.
+  workflow: {
+    startStateId: 's1',
+    stateIds: ['s1', 's2'],
+    transitions: [{ fromStateId: 's1', toStateId: 's2', description: '' }],
+  },
 }
 const bugOfWebsite: TaskType = {
   ...taskOfWebsite,
@@ -36,14 +43,23 @@ const bugOfWebsite: TaskType = {
   color: 'red',
   icon: 'bug',
 }
-const taskOfApp: TaskType = { ...taskOfWebsite, id: 't3', projectId: 'p2' }
+const taskOfApp: TaskType = {
+  ...taskOfWebsite,
+  id: 't3',
+  projectId: 'p2',
+  workflow: {
+    startStateId: 's3',
+    stateIds: ['s3', 's4'],
+    transitions: [{ fromStateId: 's3', toStateId: 's4', description: '' }],
+  },
+}
 
 const openOfWebsite: TaskState = {
   id: 's1',
   projectId: 'p1',
   name: 'Open',
+  description: '',
   type: 'open',
-  isDefault: true,
   taskCount: 0,
 }
 const doneOfWebsite: TaskState = {
@@ -51,13 +67,13 @@ const doneOfWebsite: TaskState = {
   id: 's2',
   name: 'Done',
   type: 'done',
-  isDefault: false,
 }
 const openOfApp: TaskState = { ...openOfWebsite, id: 's3', projectId: 'p2' }
 const doneOfApp: TaskState = { ...doneOfWebsite, id: 's4', projectId: 'p2' }
 
 const report: Task = {
   id: '1',
+  key: 'WEB-1',
   projectId: 'p1',
   typeId: 't1',
   stateId: 's1',
@@ -145,6 +161,7 @@ test('shows the tasks from the server', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Write the report' }),
   ).toBeTruthy()
+  expect(screen.getByText('WEB-1')).toBeTruthy()
   expect(screen.getByText('For the monthly review')).toBeTruthy()
 })
 
@@ -173,7 +190,6 @@ test('creates a task, shows it and clears the form', async () => {
     {
       projectId: 'p1',
       typeId: 't1',
-      stateId: 's1',
       title: 'Write the report',
       description: 'For the monthly review',
     },
@@ -215,7 +231,6 @@ test('asks for a project when there are several to choose from', async () => {
     {
       projectId: 'p2',
       typeId: 't3',
-      stateId: 's3',
       title: 'Write the report',
       description: '',
     },
@@ -255,7 +270,6 @@ test('asks for a type when the project has several', async () => {
     {
       projectId: 'p1',
       typeId: 't2',
-      stateId: 's1',
       title: 'Write the report',
       description: '',
     },
@@ -300,7 +314,6 @@ test('shows only the tasks of a project and adds to it without asking', async ()
     {
       projectId: 'p2',
       typeId: 't3',
-      stateId: 's3',
       title: 'Write the report',
       description: '',
     },
@@ -350,38 +363,37 @@ test('offers a retry when the tasks cannot be loaded', async () => {
   ).toBeTruthy()
 })
 
-test('puts a new task into the default state unless another is chosen', async () => {
+test('does not send a state with a new task', async () => {
   const posted = stubApi({
     list: () => Response.json([]),
     create: () => Response.json(report, { status: 201 }),
   })
   render(<TasksPage projects={[website]} />)
   await screen.findByText('No tasks yet')
-  const state = screen.getByLabelText<HTMLSelectElement>('State')
 
-  expect(state.value).toBe('s1')
   fillAndSubmit('First')
-  await screen.findByRole('heading', { name: 'Write the report' })
-  fireEvent.change(state, { target: { value: 's2' } })
-  fillAndSubmit('Second')
 
-  await vi.waitFor(() => expect(posted).toHaveLength(2))
-  expect(posted).toMatchObject([{ stateId: 's1' }, { stateId: 's2' }])
+  await vi.waitFor(() => expect(posted).toHaveLength(1))
+  expect(posted[0]).not.toHaveProperty('stateId')
+  expect(screen.queryByLabelText('State')).toBeNull()
 })
 
-test('offers the states of the chosen project', async () => {
-  stubApi({ list: () => Response.json([]) })
-  render(<TasksPage projects={[website, app]} />)
-  await screen.findByText('No tasks yet')
-  const state = screen.getByLabelText<HTMLSelectElement>('State')
-
-  expect(state.disabled).toBe(true)
-  fireEvent.change(screen.getByLabelText('Project'), {
-    target: { value: 'p2' },
+test('offers only the states that the workflow lets a task move to', async () => {
+  stubApi({
+    list: () =>
+      Response.json([
+        report,
+        { ...report, id: '2', title: 'Old', stateId: 's2' },
+      ]),
   })
+  render(<TasksPage projects={[website]} />)
+  const values = (select: HTMLSelectElement) =>
+    [...select.options].map((option) => option.value)
 
-  expect(state.value).toBe('s3')
-  expect([...state.options].map((option) => option.value)).toEqual(['s3', 's4'])
+  expect(
+    values(await screen.findByLabelText('State of Write the report')),
+  ).toEqual(['s1', 's2'])
+  expect(values(screen.getByLabelText('State of Old'))).toEqual(['s2'])
 })
 
 test('moves a task to the state that is chosen for it', async () => {
@@ -413,4 +425,13 @@ test('shows the old state again when a task cannot be moved', async () => {
 
   expect(await screen.findByText('Could not change the state')).toBeTruthy()
   expect(state.value).toBe('s1')
+})
+
+test('links each task to its own page', async () => {
+  stubApi({ list: () => Response.json([report]) })
+
+  render(<TasksPage projects={[website]} />)
+
+  const link = await screen.findByRole('link', { name: 'Write the report' })
+  expect(link.getAttribute('href')).toBe('#projects/p1/tasks/1')
 })

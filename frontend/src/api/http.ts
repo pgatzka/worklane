@@ -19,7 +19,7 @@ export function onSignedOut(handler: () => void) {
 
 export async function request<T>(
   url: string,
-  options?: { method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
+  options?: { method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown },
 ): Promise<T> {
   // The session cookie is sent along because the API is on the same origin.
   const response = await (options

@@ -1,4 +1,4 @@
-import { ChevronLeft, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, Pencil, Plus, Trash2, Workflow } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { ApiError } from '../api/http.ts'
@@ -8,11 +8,13 @@ import {
   createTaskType,
   deleteTaskType,
   listTaskTypes,
+  NOTE_MAX_LENGTH,
   TASK_TYPE_COLOR_LABELS,
   TASK_TYPE_COLORS,
   TASK_TYPE_ICON_LABELS,
   TASK_TYPE_ICONS,
   TASK_TYPE_NAME_MAX_LENGTH,
+  workflowHref,
 } from '../taskTypes/api.ts'
 import type { TaskType, TaskTypeInput } from '../taskTypes/api.ts'
 import TaskTypeIcon, { TaskTypeGlyph } from '../taskTypes/TaskTypeIcon.tsx'
@@ -133,9 +135,9 @@ function TaskTypeForm({
     setSaving(true)
     setFailed(false)
     try {
-      // initial can be a whole task type; only these three are sent.
-      const { name, color, icon } = type
-      await onSubmit({ name, color, icon })
+      // initial can be a whole task type; only these four are sent.
+      const { name, description, color, icon } = type
+      await onSubmit({ name, description, color, icon })
     } catch (error) {
       setSaving(false)
       if (error instanceof ApiError && error.code === 'name_taken') {
@@ -179,6 +181,21 @@ function TaskTypeForm({
               : 'This project has a type with this name. Choose a different one.'}
           </span>
         )}
+      </label>
+
+      <label className="field">
+        <span className="field-label">
+          Description <span className="muted">(optional)</span>
+        </span>
+        <textarea
+          className="input settings-note"
+          placeholder="What this type of task is for"
+          maxLength={NOTE_MAX_LENGTH}
+          value={type.description}
+          onChange={(event) =>
+            setType({ ...type, description: event.target.value })
+          }
+        />
       </label>
 
       <fieldset className="options">
@@ -245,6 +262,7 @@ function TaskTypeForm({
 
 const NEW_TYPE: TaskTypeInput = {
   name: '',
+  description: '',
   color: 'blue',
   icon: 'square-check',
 }
@@ -337,7 +355,8 @@ function TaskTypes({ project }: { project: Project }) {
             )}
           </div>
           <p className="muted">
-            Every task of this project has one of these types.
+            Every task of this project has one of these types. Each type has its
+            own workflow.
           </p>
         </div>
         {load === 'ready' && types.length > 0 && addButton}
@@ -424,10 +443,25 @@ function TaskTypes({ project }: { project: Project }) {
             ) : (
               <li key={type.id} className="settings-item">
                 <TaskTypeIcon type={type} />
-                <span className="settings-item-name">{type.name}</span>
+                <span className="settings-item-name">
+                  {type.name}
+                  {type.description && (
+                    <span className="settings-item-note muted">
+                      {type.description}
+                    </span>
+                  )}
+                </span>
                 <span className="settings-item-count muted">
                   {taskCountText(type.taskCount)}
                 </span>
+                <a
+                  className="btn btn-ghost settings-item-link"
+                  href={workflowHref(type)}
+                  aria-label={`Workflow of ${type.name}`}
+                >
+                  <Workflow aria-hidden="true" />
+                  Workflow
+                </a>
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon"

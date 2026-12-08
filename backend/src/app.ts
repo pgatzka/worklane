@@ -5,7 +5,7 @@ import type { SessionRepository } from './auth/sessionRepository.ts'
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
 import type { ProjectRepository } from './projects/repository.ts'
 import { registerProjectRoutes } from './projects/routes.ts'
-import type { TaskRepository } from './tasks/repository.ts'
+import type { Task, TaskChanges, TaskRepository } from './tasks/repository.ts'
 import type { TaskStateRepository } from './taskStates/repository.ts'
 import { registerTaskStateRoutes } from './taskStates/routes.ts'
 import type { TaskTypeRepository } from './taskTypes/repository.ts'
@@ -27,6 +27,7 @@ const taskSchema = {
   type: 'object',
   required: [
     'id',
+    'key',
     'projectId',
     'typeId',
     'stateId',
@@ -36,6 +37,8 @@ const taskSchema = {
   ],
   properties: {
     id: { type: 'string' },
+    // The key of the project, a hyphen and a number, such as WEB-12.
+    key: { type: 'string' },
     projectId: { type: 'string' },
     typeId: { type: 'string' },
     stateId: { type: 'string' },
@@ -52,8 +55,6 @@ const newTaskSchema = {
   properties: {
     projectId: { type: 'string', format: 'uuid' },
     typeId: { type: 'string', format: 'uuid' },
-    // Without it the task gets the default state of the project.
-    stateId: { type: 'string', format: 'uuid' },
     // \S: at least one character that is not whitespace.
     title: { type: 'string', maxLength: TITLE_MAX_LENGTH, pattern: '\\S' },
     description: {
@@ -67,17 +68,51 @@ const newTaskSchema = {
 type NewTaskBody = {
   projectId: string
   typeId: string
-  stateId?: string
   title: string
   description: string
 }
 
+// Who created or last changed a task; null when the system did.
+const personSchema = {
+  type: 'object',
+  nullable: true,
+  required: ['id', 'username'],
+  properties: { id: { type: 'string' }, username: { type: 'string' } },
+} as const
+
+// One task with everything its own page shows.
+const taskDetailSchema = {
+  type: 'object',
+  required: [...taskSchema.required, 'createdBy', 'updatedAt', 'updatedBy'],
+  properties: {
+    ...taskSchema.properties,
+    createdBy: personSchema,
+    updatedAt: { type: 'string', format: 'date-time' },
+    updatedBy: personSchema,
+  },
+} as const
+
+// Any of the fields, but at least one. A new type puts the task into the
+// start state of its workflow, so it cannot come with a state.
 const changedTaskSchema = {
   type: 'object',
-  required: ['stateId'],
   additionalProperties: false,
-  properties: { stateId: { type: 'string', format: 'uuid' } },
+  minProperties: 1,
+  not: { required: ['typeId', 'stateId'] },
+  properties: {
+    typeId: { type: 'string', format: 'uuid' },
+    stateId: { type: 'string', format: 'uuid' },
+    title: newTaskSchema.properties.title,
+    description: { type: 'string', maxLength: DESCRIPTION_MAX_LENGTH },
+  },
 } as const
+
+type ChangedTaskBody = {
+  typeId?: string
+  stateId?: string
+  title?: string
+  description?: string
+}
 
 const taskParamsSchema = {
   type: 'object',
@@ -122,16 +157,8 @@ export function buildApp({
   registerAuth(app, { users, sessions })
   registerUserRoutes(app, users, sessions)
   registerProjectRoutes(app, projects)
-  registerTaskTypeRoutes(app, taskTypes, projects)
-  registerTaskStateRoutes(app, taskStates, projects)
-
-  function unknownState() {
-    return httpError(
-      400,
-      'The project has no such task state.',
-      'unknown_state',
-    )
-  }
+  registerTaskTypeRoutes(app, taskTypes, taskStates, projects)
+  registerTaskStateRoutes(app, taskStates, taskTypes, projects)
 
   // All tasks, or with ?projectId= the tasks of one project.
   app.get<{ Querystring: { projectId?: string } }>(
@@ -145,6 +172,8 @@ export function buildApp({
     (request) => tasks.list(request.query.projectId),
   )
 
+  // The task starts in the start state of the workflow of its type, and
+  // gets the next key of its project.
   app.post<{ Body: NewTaskBody }>(
     '/api/tasks',
     { schema: { body: newTaskSchema, response: { 201: taskSchema } } },
@@ -161,24 +190,11 @@ export function buildApp({
           'unknown_type',
         )
       }
-      const states = await taskStates.list(request.body.projectId)
-      const { stateId } = request.body
-      const state =
-        stateId === undefined
-          ? states.find((each) => each.isDefault)
-          : states.find((each) => each.id === stateId)
-      if (!state) {
-        if (stateId === undefined) {
-          // Every project has a default state; see ./taskStates/routes.ts.
-          throw new Error(`Project ${request.body.projectId} has no default`)
-        }
-        throw unknownState()
-      }
       const task = await tasks.create(
         {
           projectId: request.body.projectId,
           typeId: type.id,
-          stateId: state.id,
+          stateId: type.workflow.startStateId,
           title: request.body.title.trim(),
           description: request.body.description.trim(),
         },
@@ -188,14 +204,26 @@ export function buildApp({
     },
   )
 
-  // Moves a task to another state of its project.
-  app.patch<{ Params: { id: string }; Body: { stateId: string } }>(
+  // The account with the id, as the task page names it.
+  async function person(userId: string | null) {
+    const user = userId === null ? undefined : await users.find(userId)
+    return user ? { id: user.id, username: user.username } : null
+  }
+
+  async function detailed(task: Task) {
+    const [createdBy, updatedBy] = await Promise.all([
+      person(task.createdBy),
+      person(task.updatedBy),
+    ])
+    return { ...task, createdBy, updatedBy }
+  }
+
+  app.get<{ Params: { id: string } }>(
     '/api/tasks/:id',
     {
       schema: {
         params: taskParamsSchema,
-        body: changedTaskSchema,
-        response: { 200: taskSchema },
+        response: { 200: taskDetailSchema },
       },
     },
     async (request) => {
@@ -203,19 +231,93 @@ export function buildApp({
       if (!task) {
         throw httpError(404, 'There is no such task.')
       }
-      const state = await taskStates.find(request.body.stateId)
-      if (!state || state.projectId !== task.projectId) {
-        throw unknownState()
+      return detailed(task)
+    },
+  )
+
+  // Changes the title, the description, the type or the state of a task.
+  // The state only changes along a transition of the workflow of the type,
+  // and a task that gets another type starts in the start state of its
+  // workflow.
+  app.patch<{ Params: { id: string }; Body: ChangedTaskBody }>(
+    '/api/tasks/:id',
+    {
+      schema: {
+        params: taskParamsSchema,
+        body: changedTaskSchema,
+        response: { 200: taskDetailSchema },
+      },
+    },
+    async (request) => {
+      const task = await tasks.find(request.params.id)
+      if (!task) {
+        throw httpError(404, 'There is no such task.')
       }
-      const changed = await tasks.setState(
+      const { typeId, stateId, title, description } = request.body
+      const changes: TaskChanges = {}
+      if (title !== undefined) {
+        changes.title = title.trim()
+      }
+      if (description !== undefined) {
+        changes.description = description.trim()
+      }
+      if (typeId !== undefined && typeId !== task.typeId) {
+        const type = await taskTypes.find(typeId)
+        if (!type || type.projectId !== task.projectId) {
+          throw httpError(
+            400,
+            'The project has no such task type.',
+            'unknown_type',
+          )
+        }
+        changes.typeId = type.id
+        changes.stateId = type.workflow.startStateId
+      }
+      if (stateId !== undefined) {
+        const state = await taskStates.find(stateId)
+        if (!state || state.projectId !== task.projectId) {
+          throw httpError(
+            400,
+            'The project has no such task state.',
+            'unknown_state',
+          )
+        }
+        const type = await taskTypes.find(task.typeId)
+        const allowed = type?.workflow.transitions.some(
+          (transition) =>
+            transition.fromStateId === task.stateId &&
+            transition.toStateId === stateId,
+        )
+        if (!allowed) {
+          throw httpError(
+            409,
+            'The workflow of the task type does not allow this move.',
+            'not_allowed',
+          )
+        }
+        changes.stateId = stateId
+      }
+      const changed = await tasks.update(
         task.id,
-        state.id,
+        changes,
         currentUser(request).id,
       )
       if (!changed) {
         throw httpError(404, 'There is no such task.')
       }
-      return changed
+      return detailed(changed)
+    },
+  )
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/tasks/:id',
+    { schema: { params: taskParamsSchema } },
+    async (request, reply) => {
+      if (!(await tasks.find(request.params.id))) {
+        throw httpError(404, 'There is no such task.')
+      }
+      await tasks.delete(request.params.id)
+      return reply.status(204).send()
     },
   )
 

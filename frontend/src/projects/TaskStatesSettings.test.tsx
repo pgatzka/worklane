@@ -28,15 +28,15 @@ const open: TaskState = {
   id: 's1',
   projectId: 'p1',
   name: 'To do',
+  description: 'Nobody works on it yet.',
   type: 'open',
-  isDefault: true,
   taskCount: 2,
 }
 const backlog: TaskState = {
   ...open,
   id: 's4',
   name: 'Backlog',
-  isDefault: false,
+  description: '',
   taskCount: 0,
 }
 const doing: TaskState = {
@@ -82,15 +82,14 @@ function button(name: string) {
   return screen.getByRole<HTMLButtonElement>('button', { name })
 }
 
-test('lists the states with what they count as and the default', async () => {
+test('lists the states with what they count as and their description', async () => {
   stubApi({ [LIST]: () => Response.json([open, doing, done]) })
   render(<TaskStatesSettings project={website} />)
 
   expect(await screen.findByText('Doing')).toBeTruthy()
   expect(row('Doing').getByText('In progress')).toBeTruthy()
-  expect(row('To do').getByText('Default')).toBeTruthy()
+  expect(row('To do').getByText('Nobody works on it yet.')).toBeTruthy()
   expect(row('To do').getByText('2 tasks')).toBeTruthy()
-  expect(row('Shipped').queryByText('Default')).toBeNull()
 })
 
 test('adds a task state with the chosen type', async () => {
@@ -105,6 +104,9 @@ test('adds a task state with the chosen type', async () => {
   fireEvent.change(screen.getByLabelText('Name'), {
     target: { value: 'In review' },
   })
+  fireEvent.change(screen.getByLabelText(/^Description/), {
+    target: { value: 'Somebody else checks it.' },
+  })
   fireEvent.click(within(form).getByRole('button', { name: 'Done' }))
   fireEvent.click(within(form).getByRole('button', { name: 'In progress' }))
   fireEvent.submit(form)
@@ -113,7 +115,12 @@ test('adds a task state with the chosen type', async () => {
   expect(calls).toEqual([
     {
       route: 'POST /api/task-states',
-      body: { projectId: 'p1', name: 'In review', type: 'in_progress' },
+      body: {
+        projectId: 'p1',
+        name: 'In review',
+        description: 'Somebody else checks it.',
+        type: 'in_progress',
+      },
     },
   ])
   expect(screen.queryByRole('form', { name: 'Add a task state' })).toBeNull()
@@ -167,7 +174,7 @@ test('changes a task state and puts it where it belongs', async () => {
   expect(calls).toEqual([
     {
       route: 'PATCH /api/task-states/s2',
-      body: { name: 'Closed', type: 'done' },
+      body: { name: 'Closed', description: '', type: 'done' },
     },
   ])
   const names = screen
@@ -178,7 +185,7 @@ test('changes a task state and puts it where it belongs', async () => {
 })
 
 test.each([
-  ['the default state', 'To do', /New tasks get this state, so it stays open/],
+  ['the only open state', 'To do', /This is the only open state/],
   ['the only done state', 'Shipped', /This is the only done state/],
 ])('keeps the type of %s', async (_name, state, reason) => {
   stubApi({ [LIST]: () => Response.json([open, doing, done]) })
@@ -195,13 +202,15 @@ test.each([
 })
 
 test('does not offer to delete a state that the project needs', async () => {
-  stubApi({ [LIST]: () => Response.json([backlog, open, doing, done]) })
+  stubApi({
+    [LIST]: () => Response.json([{ ...open, taskCount: 0 }, doing, done]),
+  })
   render(<TaskStatesSettings project={website} />)
   await screen.findByText('Doing')
 
+  // The only open state and the only done state.
   expect(button('Delete To do').disabled).toBe(true)
   expect(button('Delete Shipped').disabled).toBe(true)
-  expect(button('Delete Backlog').disabled).toBe(false)
   expect(button('Delete Doing').disabled).toBe(false)
 })
 
@@ -244,35 +253,18 @@ test('says so when a state cannot be deleted by now', async () => {
   expect(screen.getByText('Doing')).toBeTruthy()
 })
 
-test('makes another open state the default', async () => {
-  const calls = stubApi({
+test('says why when a workflow starts with the state to delete', async () => {
+  stubApi({
     [LIST]: () => Response.json([backlog, open, doing, done]),
-    'POST /api/task-states/s4/make-default': () =>
-      Response.json({ ...backlog, isDefault: true }),
+    'DELETE /api/task-states/s4': () =>
+      Response.json({ code: 'is_start' }, { status: 409 }),
   })
   render(<TaskStatesSettings project={website} />)
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Make Backlog the default' }),
-  )
-
-  expect(await row('Backlog').findByText('Default')).toBeTruthy()
-  expect(row('To do').queryByText('Default')).toBeNull()
-  expect(button('Make To do the default')).toBeTruthy()
-  expect(calls.map((call) => call.route)).toEqual([
-    'POST /api/task-states/s4/make-default',
-  ])
-})
-
-test('offers the default only for open states', async () => {
-  stubApi({ [LIST]: () => Response.json([backlog, open, doing, done]) })
-  render(<TaskStatesSettings project={website} />)
-  await screen.findByText('Doing')
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Backlog' }))
 
   expect(
-    screen
-      .getAllByRole('button', { name: /^Make .* the default$/ })
-      .map((each) => each.getAttribute('aria-label')),
-  ).toEqual(['Make Backlog the default'])
+    await screen.findByText(/Give the workflow of that type another start/),
+  ).toBeTruthy()
 })
 
 test('offers a retry when the task states cannot be loaded', async () => {

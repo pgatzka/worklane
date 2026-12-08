@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
+  foreignKey,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -14,6 +16,8 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 export const TITLE_MAX_LENGTH = 200
 export const DESCRIPTION_MAX_LENGTH = 5000
+// For what a task type, a task state or a transition is for.
+export const NOTE_MAX_LENGTH = 500
 export const PROJECT_NAME_MAX_LENGTH = 100
 export const PROJECT_KEY_MAX_LENGTH = 5
 // Uppercase letters and digits only.
@@ -149,6 +153,9 @@ export const projects = pgTable(
     key: text().notNull().unique('projects_key_unique'),
     name: text().notNull(),
     description: text().notNull().default(''),
+    // The number of the task that was created last in the project. It only
+    // goes up, so the number of a deleted task is never given again.
+    taskCounter: integer('task_counter').notNull().default(0),
   },
   (table) => [
     // Names that differ only in upper and lower case count as the same.
@@ -196,6 +203,8 @@ export const taskTypes = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text().notNull(),
+    // What the type is for; empty for none.
+    description: text().notNull().default(''),
     color: text({ enum: TASK_TYPE_COLORS }).notNull(),
     icon: text({ enum: TASK_TYPE_ICONS }).notNull(),
   },
@@ -212,6 +221,10 @@ export const taskTypes = pgTable(
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(TASK_TYPE_NAME_MAX_LENGTH))}`,
     ),
     check(
+      'task_types_description_length',
+      sql`char_length(${table.description}) <= ${sql.raw(String(NOTE_MAX_LENGTH))}`,
+    ),
+    check(
       'task_types_color',
       sql`${table.color} in (${quotedList(TASK_TYPE_COLORS)})`,
     ),
@@ -223,8 +236,10 @@ export const taskTypes = pgTable(
 )
 
 // The states a task of a project can be in, such as Open or In review.
-// The API keeps two more rules that a constraint cannot: every project has
-// a default state, and at least one state of the type done.
+// Which of them a task of one type can be in, and how it moves between
+// them, is the workflow of the type; see workflowStates. The API keeps one
+// more rule that a constraint cannot: every project has at least one state
+// of the type open and one of the type done.
 export const taskStates = pgTable(
   'task_states',
   {
@@ -233,9 +248,9 @@ export const taskStates = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     name: text().notNull(),
+    // What the state means; empty for none.
+    description: text().notNull().default(''),
     type: text({ enum: TASK_STATE_TYPES }).notNull(),
-    // true: new tasks of the project get this state.
-    isDefault: boolean('is_default').notNull().default(false),
   },
   (table) => [
     // Within a project, names that differ only in case count as the same.
@@ -244,22 +259,90 @@ export const taskStates = pgTable(
       table.projectId,
       sql`lower(${table.name})`,
     ),
-    // A project has no more than one default state.
-    uniqueIndex('task_states_project_default_unique')
-      .on(table.projectId)
-      .where(sql`${table.isDefault}`),
     // The API validates the same rules; these hold for every other writer.
     check(
       'task_states_name_length',
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(TASK_STATE_NAME_MAX_LENGTH))}`,
     ),
     check(
+      'task_states_description_length',
+      sql`char_length(${table.description}) <= ${sql.raw(String(NOTE_MAX_LENGTH))}`,
+    ),
+    check(
       'task_states_type',
       sql`${table.type} in (${quotedList(TASK_STATE_TYPES)})`,
     ),
+  ],
+)
+
+// The workflow of a task type: the states a task of the type can be in.
+// The API keeps the rules that a constraint cannot: the states are of the
+// project of the type, the start state is of the type open, and one state
+// is of the type done.
+export const workflowStates = pgTable(
+  'workflow_states',
+  {
+    ...baseColumns,
+    typeId: uuid('type_id')
+      .notNull()
+      .references(() => taskTypes.id, { onDelete: 'cascade' }),
+    stateId: uuid('state_id')
+      .notNull()
+      .references(() => taskStates.id, { onDelete: 'cascade' }),
+    // true: new tasks of the type get this state.
+    isStart: boolean('is_start').notNull().default(false),
+  },
+  (table) => [
+    // Also the index for "the workflow of this type", and what the foreign
+    // keys of workflowTransitions and tasks point at.
+    unique('workflow_states_type_state').on(table.typeId, table.stateId),
+    index('workflow_states_state_id').on(table.stateId),
+    // A workflow has no more than one start state.
+    uniqueIndex('workflow_states_type_start_unique')
+      .on(table.typeId)
+      .where(sql`${table.isStart}`),
+  ],
+)
+
+// The moves a workflow allows: a task of the type can go from one state
+// straight to the other. Both are states of the workflow, and a transition
+// goes when one of them leaves the workflow.
+export const workflowTransitions = pgTable(
+  'workflow_transitions',
+  {
+    ...baseColumns,
+    typeId: uuid('type_id').notNull(),
+    fromStateId: uuid('from_state_id').notNull(),
+    toStateId: uuid('to_state_id').notNull(),
+    // When to make the move; empty for none.
+    description: text().notNull().default(''),
+  },
+  (table) => [
+    foreignKey({
+      name: 'workflow_transitions_from_state',
+      columns: [table.typeId, table.fromStateId],
+      foreignColumns: [workflowStates.typeId, workflowStates.stateId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'workflow_transitions_to_state',
+      columns: [table.typeId, table.toStateId],
+      foreignColumns: [workflowStates.typeId, workflowStates.stateId],
+    }).onDelete('cascade'),
+    // Also the index for "the transitions of this workflow".
+    unique('workflow_transitions_type_from_to').on(
+      table.typeId,
+      table.fromStateId,
+      table.toStateId,
+    ),
+    index('workflow_transitions_type_to').on(table.typeId, table.toStateId),
     check(
-      'task_states_default_is_open',
-      sql`not ${table.isDefault} or ${table.type} = 'open'`,
+      'workflow_transitions_two_states',
+      sql`${table.fromStateId} <> ${table.toStateId}`,
+    ),
+    // The API validates the same limit; this holds for every other writer.
+    check(
+      'workflow_transitions_description_length',
+      sql`char_length(${table.description}) <= ${sql.raw(String(NOTE_MAX_LENGTH))}`,
     ),
   ],
 )
@@ -276,11 +359,14 @@ export const tasks = pgTable(
     typeId: uuid('type_id')
       .notNull()
       .references(() => taskTypes.id),
-    // A state of the same project; the API checks that. A state that
-    // tasks are in cannot be deleted.
+    // A state of the workflow of the type, see the foreign key below. A
+    // state that tasks are in cannot be deleted or leave the workflow.
     stateId: uuid('state_id')
       .notNull()
       .references(() => taskStates.id),
+    // The key of the project, a hyphen and the number of the task in the
+    // project, such as WEB-12. Set when the task is created, never changed.
+    key: text().notNull().unique('tasks_key_unique'),
     title: text().notNull(),
     description: text().notNull().default(''),
   },
@@ -288,6 +374,11 @@ export const tasks = pgTable(
     index('tasks_project_id').on(table.projectId),
     index('tasks_type_id').on(table.typeId),
     index('tasks_state_id').on(table.stateId),
+    foreignKey({
+      name: 'tasks_workflow_state',
+      columns: [table.typeId, table.stateId],
+      foreignColumns: [workflowStates.typeId, workflowStates.stateId],
+    }),
     // The API validates the same limits; these hold for every other writer.
     check(
       'tasks_title_length',

@@ -1,7 +1,12 @@
 import type { FastifyInstance } from 'fastify'
 import { currentUser, httpError } from '../auth/routes.ts'
-import { TASK_STATE_NAME_MAX_LENGTH, TASK_STATE_TYPES } from '../db/schema.ts'
+import {
+  NOTE_MAX_LENGTH,
+  TASK_STATE_NAME_MAX_LENGTH,
+  TASK_STATE_TYPES,
+} from '../db/schema.ts'
 import type { ProjectRepository } from '../projects/repository.ts'
+import type { TaskTypeRepository } from '../taskTypes/repository.ts'
 import { TaskStateInUseError, TaskStateNameTakenError } from './repository.ts'
 import type {
   TaskState,
@@ -11,14 +16,13 @@ import type {
 
 const taskStateSchema = {
   type: 'object',
-  required: ['id', 'projectId', 'name', 'type', 'isDefault', 'taskCount'],
+  required: ['id', 'projectId', 'name', 'description', 'type', 'taskCount'],
   properties: {
     id: { type: 'string' },
     projectId: { type: 'string' },
     name: { type: 'string' },
+    description: { type: 'string' },
     type: { type: 'string', enum: TASK_STATE_TYPES },
-    // Whether new tasks of the project get this state.
-    isDefault: { type: 'boolean' },
     // How many tasks are in the state; it can be deleted when this is 0.
     taskCount: { type: 'integer' },
   },
@@ -31,6 +35,7 @@ const inputProperties = {
     maxLength: TASK_STATE_NAME_MAX_LENGTH,
     pattern: '\\S',
   },
+  description: { type: 'string', maxLength: NOTE_MAX_LENGTH, default: '' },
   type: { type: 'string', enum: TASK_STATE_TYPES },
 } as const
 
@@ -77,29 +82,55 @@ function notFound() {
 export function registerTaskStateRoutes(
   app: FastifyInstance,
   taskStates: TaskStateRepository,
+  taskTypes: TaskTypeRepository,
   projects: ProjectRepository,
 ) {
-  // Every project keeps a default state of the type open and at least
-  // one state of the type done, and with them at least two states. This
-  // throws when the project would lose one of them with `state` gone or
-  // no longer of its type.
+  // Every project keeps a state of the type open and one of the type
+  // done, so that a new task type can get a workflow. Every workflow keeps
+  // its start state, which is open, and one state of the type done. This
+  // throws when the project or a workflow would lose one of them with
+  // `state` gone or no longer of its type.
   async function checkCanLose(state: TaskState) {
-    if (state.isDefault) {
+    const types = await taskTypes.list(state.projectId)
+    const states = await taskStates.list(state.projectId)
+    const startOf = types.find(
+      (type) => type.workflow.startStateId === state.id,
+    )
+    if (startOf) {
       throw httpError(
         409,
-        'New tasks get this state. Make another open state the default first.',
-        'is_default',
+        `New tasks of the type ${startOf.name} get this state. Give its workflow another start state first.`,
+        'is_start',
       )
     }
-    if (state.type === 'done') {
-      const others = await taskStates.list(state.projectId)
-      if (!others.some((s) => s.type === 'done' && s.id !== state.id)) {
-        throw httpError(
-          409,
-          'A project needs at least one state of the type done.',
-          'last_done',
-        )
-      }
+    if (state.type === 'in_progress') {
+      return
+    }
+    const others = states.filter(
+      (each) => each.type === state.type && each.id !== state.id,
+    )
+    if (others.length === 0) {
+      throw httpError(
+        409,
+        state.type === 'open'
+          ? 'A project needs at least one state of the type open.'
+          : 'A project needs at least one state of the type done.',
+        state.type === 'open' ? 'last_open' : 'last_done',
+      )
+    }
+    const lastDoneOf =
+      state.type === 'done' &&
+      types.find(
+        ({ workflow }) =>
+          workflow.stateIds.includes(state.id) &&
+          !others.some((other) => workflow.stateIds.includes(other.id)),
+      )
+    if (lastDoneOf) {
+      throw httpError(
+        409,
+        `This is the only done state in the workflow of the type ${lastDoneOf.name}. Add another one to it first.`,
+        'last_done',
+      )
     }
   }
 
@@ -122,14 +153,14 @@ export function registerTaskStateRoutes(
     },
     async (request, reply) => {
       const user = currentUser(request)
-      const { projectId, name, type } = request.body
+      const { projectId, name, description, type } = request.body
       if (!(await projects.find(projectId, user.id))) {
         throw httpError(400, 'There is no such project.', 'unknown_project')
       }
       try {
         const state = await taskStates.create(
           projectId,
-          { name: name.trim(), type },
+          { name: name.trim(), description: description.trim(), type },
           user.id,
         )
         return await reply.status(201).send(state)
@@ -149,7 +180,7 @@ export function registerTaskStateRoutes(
       },
     },
     async (request) => {
-      const { name, type } = request.body
+      const { name, description, type } = request.body
       const existing = await taskStates.find(request.params.id)
       if (!existing) {
         throw notFound()
@@ -160,7 +191,7 @@ export function registerTaskStateRoutes(
       try {
         const state = await taskStates.update(
           existing.id,
-          { name: name.trim(), type },
+          { name: name.trim(), description: description.trim(), type },
           currentUser(request).id,
         )
         if (!state) {
@@ -170,32 +201,6 @@ export function registerTaskStateRoutes(
       } catch (error) {
         throw nameTaken(error)
       }
-    },
-  )
-
-  // New tasks of the project get this state from now on.
-  app.post<TaskStateParams>(
-    '/api/task-states/:id/make-default',
-    {
-      schema: {
-        params: taskStateParamsSchema,
-        response: { 200: taskStateSchema },
-      },
-    },
-    async (request) => {
-      const state = await taskStates.find(request.params.id)
-      if (!state) {
-        throw notFound()
-      }
-      if (state.type !== 'open') {
-        throw httpError(
-          409,
-          'Only a state of the type open can be the default.',
-          'not_open',
-        )
-      }
-      await taskStates.setDefault(state.id, currentUser(request).id)
-      return { ...state, isDefault: true }
     },
   )
 

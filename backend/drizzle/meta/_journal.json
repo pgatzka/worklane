@@ -57,6 +57,27 @@
       "when": 1796762386942,
       "tag": "0007_add_task_states",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796763788177,
+      "tag": "0008_add_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796763789508,
+      "tag": "0009_add_task_state_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796766503028,
+      "tag": "0010_add_task_keys",
+      "breakpoints": true
     }
   ]
 }

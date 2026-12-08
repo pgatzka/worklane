@@ -19,6 +19,8 @@ export class UsernameTakenError extends Error {}
 export type UserRepository = {
   count(): Promise<number>
   list(): Promise<User[]>
+  /** Returns undefined when there is no such account. */
+  find(id: string): Promise<User | undefined>
   findByUsername(username: string): Promise<User | undefined>
   /** Throws UsernameTakenError when the username exists. */
   create(user: NewUser, actorId: string | null): Promise<User>
@@ -69,6 +71,11 @@ export function createUserRepository(db: Database): UserRepository {
 
     list() {
       return db.select().from(users).orderBy(asc(users.username))
+    },
+
+    async find(id) {
+      const [user] = await db.select().from(users).where(eq(users.id, id))
+      return user
     },
 
     async findByUsername(username) {

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, getTableColumns, sql } from 'drizzle-orm'
+import { asc, count, eq, getTableColumns, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { violatedForeignKey, violatedUniqueConstraint } from '../db/errors.ts'
 import { tasks, taskStates } from '../db/schema.ts'
@@ -9,15 +9,24 @@ export type TaskState = typeof taskStates.$inferSelect & { taskCount: number }
 export type TaskStateType = TaskState['type']
 
 /** What an account can set on a task state. */
-export type TaskStateInput = Pick<TaskState, 'name' | 'type'>
+export type TaskStateInput = Pick<TaskState, 'name' | 'description' | 'type'>
 
-/** What every new project starts with. The first one is the default. */
-export const STARTER_TASK_STATES: (TaskStateInput & { isDefault: boolean })[] =
-  [
-    { name: 'Open', type: 'open', isDefault: true },
-    { name: 'In progress', type: 'in_progress', isDefault: false },
-    { name: 'Done', type: 'done', isDefault: false },
-  ]
+/** What every new project starts with. */
+export const STARTER_TASK_STATES: TaskStateInput[] = [
+  { name: 'Open', description: '', type: 'open' },
+  { name: 'In progress', description: '', type: 'in_progress' },
+  { name: 'Done', description: '', type: 'done' },
+]
+
+/** The order of a list of states: by type, from open to done, then by name. */
+export const TASK_STATE_ORDER = [
+  // The order of TASK_STATE_TYPES in ../db/schema.ts.
+  asc(
+    sql`case ${taskStates.type} when 'open' then 0 when 'in_progress' then 1 else 2 end`,
+  ),
+  asc(sql`lower(${taskStates.name})`),
+  asc(taskStates.id),
+]
 
 export class TaskStateNameTakenError extends Error {}
 export class TaskStateInUseError extends Error {}
@@ -32,20 +41,19 @@ export type TaskStateRepository = {
   find(id: string): Promise<TaskState | undefined>
   /**
    * projectId must be the id of an existing project. actorId is the user
-   * who creates the state, or null for the system. isDefault is only for
-   * the states a new project starts with; setDefault changes it later.
-   * Throws TaskStateNameTakenError when the project has a state with this
-   * name; names are compared without case.
+   * who creates the state, or null for the system. The state is in no
+   * workflow yet. Throws TaskStateNameTakenError when the project has a
+   * state with this name; names are compared without case.
    */
   create(
     projectId: string,
-    state: TaskStateInput & { isDefault?: boolean },
+    state: TaskStateInput,
     actorId: string | null,
   ): Promise<TaskState>
   /**
    * Returns undefined when there is no such state. Throws
-   * TaskStateNameTakenError like create. The caller keeps the rules of a
-   * project: the default state stays open, and one state stays done.
+   * TaskStateNameTakenError like create. The caller keeps the rules of the
+   * project and of the workflows the state is in; see ./routes.ts.
    */
   update(
     id: string,
@@ -53,13 +61,9 @@ export type TaskStateRepository = {
     actorId: string,
   ): Promise<TaskState | undefined>
   /**
-   * Makes an existing state of the type open the default of its project,
-   * in place of the one that was.
-   */
-  setDefault(id: string, actorId: string): Promise<void>
-  /**
-   * Throws TaskStateInUseError when a task is in the state. The caller
-   * keeps the rules of a project, as for update.
+   * Takes the state out of every workflow, with the transitions from and
+   * to it. Throws TaskStateInUseError when a task is in the state. The
+   * caller keeps the rules, as for update.
    */
   delete(id: string): Promise<void>
 }
@@ -93,14 +97,7 @@ export function createTaskStateRepository(db: Database): TaskStateRepository {
             ? undefined
             : eq(taskStates.projectId, projectId),
         )
-        .orderBy(
-          // The order of TASK_STATE_TYPES in ../db/schema.ts.
-          asc(
-            sql`case ${taskStates.type} when 'open' then 0 when 'in_progress' then 1 else 2 end`,
-          ),
-          asc(sql`lower(${taskStates.name})`),
-          asc(taskStates.id),
-        )
+        .orderBy(...TASK_STATE_ORDER)
     },
 
     find,
@@ -132,32 +129,6 @@ export function createTaskStateRepository(db: Database): TaskStateRepository {
         throw nameTaken(error, state.name)
       }
       return find(id)
-    },
-
-    async setDefault(id, actorId) {
-      await db.transaction(async (tx) => {
-        const [state] = await tx
-          .select({ projectId: taskStates.projectId })
-          .from(taskStates)
-          .where(eq(taskStates.id, id))
-        if (!state) {
-          return
-        }
-        // First take the mark away: a project has only one default.
-        await tx
-          .update(taskStates)
-          .set({ isDefault: false, updatedBy: actorId })
-          .where(
-            and(
-              eq(taskStates.projectId, state.projectId),
-              taskStates.isDefault,
-            ),
-          )
-        await tx
-          .update(taskStates)
-          .set({ isDefault: true, updatedBy: actorId })
-          .where(eq(taskStates.id, id))
-      })
     },
 
     async delete(id) {

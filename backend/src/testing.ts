@@ -16,10 +16,16 @@ import {
 import type { TaskState, TaskStateRepository } from './taskStates/repository.ts'
 import {
   STARTER_TASK_TYPE,
+  starterWorkflow,
   TaskTypeInUseError,
   TaskTypeNameTakenError,
+  WorkflowStateInUseError,
 } from './taskTypes/repository.ts'
-import type { TaskType, TaskTypeRepository } from './taskTypes/repository.ts'
+import type {
+  TaskType,
+  TaskTypeRepository,
+  Workflow,
+} from './taskTypes/repository.ts'
 import { UsernameTakenError } from './users/repository.ts'
 import type { Role, User, UserRepository } from './users/repository.ts'
 
@@ -73,13 +79,14 @@ export function memoryProjects(
         createdBy: actorId,
         updatedAt: NOW,
         updatedBy: actorId,
+        taskCounter: 0,
         ...project,
       }
       stored.push(created)
-      await taskTypes.create(created.id, STARTER_TASK_TYPE, actorId)
       for (const state of STARTER_TASK_STATES) {
         await taskStates.create(created.id, state, actorId)
       }
+      await taskTypes.create(created.id, STARTER_TASK_TYPE, actorId)
       return { ...created, favorite: false }
     },
     async setDescription(projectId, description, actorId) {
@@ -98,8 +105,14 @@ export function memoryProjects(
   }
 }
 
-export function memoryTasks(): TaskRepository & { stored: Task[] } {
+/** projectKey returns the key of the project with the id. */
+export function memoryTasks(
+  projectKey: (projectId: string) => string,
+): TaskRepository & { stored: Task[] } {
   const stored: Task[] = []
+  // The number of the last task of each project, also when it is deleted.
+  const counters = new Map<string, number>()
+  let created = 0
   return {
     stored,
     async list(projectId) {
@@ -108,23 +121,29 @@ export function memoryTasks(): TaskRepository & { stored: Task[] } {
         .toReversed()
     },
     async create(task, actorId) {
-      const created = {
-        id: id(0, stored.length),
+      const number = (counters.get(task.projectId) ?? 0) + 1
+      counters.set(task.projectId, number)
+      const added = {
+        id: id(0, created++),
         createdAt: NOW,
         createdBy: actorId,
         updatedAt: NOW,
         updatedBy: actorId,
+        key: `${projectKey(task.projectId)}-${number}`,
         ...task,
       }
-      stored.push(created)
-      return created
+      stored.push(added)
+      return added
     },
     async find(taskId) {
       return stored.find((task) => task.id === taskId)
     },
-    async setState(taskId, stateId, actorId) {
+    async update(taskId, changes, actorId) {
       const task = stored.find((existing) => existing.id === taskId)
-      return task && Object.assign(task, { stateId, updatedBy: actorId })
+      return task && Object.assign(task, changes, { updatedBy: actorId })
+    },
+    async delete(taskId) {
+      stored.splice(0, stored.length, ...stored.filter((t) => t.id !== taskId))
     },
   }
 }
@@ -181,7 +200,6 @@ export function memoryTaskStates(tasks: {
         updatedAt: NOW,
         updatedBy: actorId,
         projectId,
-        isDefault: false,
         ...state,
       }
       stored.push(added)
@@ -195,17 +213,6 @@ export function memoryTaskStates(tasks: {
       checkName(existing.projectId, state.name, stateId)
       return counted(Object.assign(existing, state, { updatedBy: actorId }))
     },
-    async setDefault(stateId, actorId) {
-      const state = stored.find((each) => each.id === stateId)
-      for (const each of stored) {
-        if (
-          each.projectId === state?.projectId &&
-          (each.isDefault || each === state)
-        ) {
-          Object.assign(each, { isDefault: each === state, updatedBy: actorId })
-        }
-      }
-    },
     async delete(stateId) {
       if (tasks.stored.some((task) => task.stateId === stateId)) {
         throw new TaskStateInUseError(stateId)
@@ -217,14 +224,27 @@ export function memoryTaskStates(tasks: {
 
 type StoredTaskType = Omit<TaskType, 'taskCount'>
 
-export function memoryTaskTypes(tasks: {
-  stored: Task[]
-}): TaskTypeRepository & { stored: StoredTaskType[] } {
+export function memoryTaskTypes(
+  tasks: { stored: Task[] },
+  taskStates: Pick<TaskStateRepository, 'list'> & { stored: { id: string }[] },
+): TaskTypeRepository & { stored: StoredTaskType[] } {
   const stored: StoredTaskType[] = []
   let created = 0
   function counted(type: StoredTaskType) {
+    // A state that was deleted is in no workflow anymore.
+    const exists = (stateId: string) =>
+      taskStates.stored.some((state) => state.id === stateId)
+    const workflow: Workflow = {
+      startStateId: type.workflow.startStateId,
+      stateIds: type.workflow.stateIds.filter(exists),
+      transitions: type.workflow.transitions.filter(
+        (transition) =>
+          exists(transition.fromStateId) && exists(transition.toStateId),
+      ),
+    }
     return {
       ...type,
+      workflow,
       taskCount: tasks.stored.filter((task) => task.typeId === type.id).length,
     }
   }
@@ -261,6 +281,7 @@ export function memoryTaskTypes(tasks: {
         updatedBy: actorId,
         projectId,
         ...type,
+        workflow: starterWorkflow(await taskStates.list(projectId)),
       }
       stored.push(added)
       return counted(added)
@@ -272,6 +293,20 @@ export function memoryTaskTypes(tasks: {
       }
       checkName(existing.projectId, type.name, typeId)
       return counted(Object.assign(existing, type, { updatedBy: actorId }))
+    },
+    async setWorkflow(typeId, workflow, actorId) {
+      const existing = stored.find((each) => each.id === typeId)
+      if (!existing) {
+        return undefined
+      }
+      const inUse = tasks.stored.some(
+        (task) =>
+          task.typeId === typeId && !workflow.stateIds.includes(task.stateId),
+      )
+      if (inUse) {
+        throw new WorkflowStateInUseError(typeId)
+      }
+      return counted(Object.assign(existing, { workflow, updatedBy: actorId }))
     },
     async delete(typeId) {
       if (tasks.stored.some((task) => task.typeId === typeId)) {
@@ -291,6 +326,9 @@ export function memoryUsers(): UserRepository & { stored: User[] } {
     },
     async list() {
       return stored.toSorted((a, b) => a.username.localeCompare(b.username))
+    },
+    async find(userId) {
+      return stored.find((user) => user.id === userId)
     },
     async findByUsername(username) {
       return stored.find((user) => user.username === username)
@@ -375,9 +413,12 @@ export function memorySessions(
 
 /** An app on in-memory repositories, which the tests can inspect. */
 export function buildTestApp(overrides: { tasks?: TaskRepository } = {}) {
-  const tasks = memoryTasks()
-  const taskTypes = memoryTaskTypes(tasks)
+  const tasks = memoryTasks(
+    (projectId) =>
+      projects.stored.find((project) => project.id === projectId)?.key ?? '',
+  )
   const taskStates = memoryTaskStates(tasks)
+  const taskTypes = memoryTaskTypes(tasks, taskStates)
   const projects = memoryProjects(taskTypes, taskStates)
   const users = memoryUsers()
   const sessions = memorySessions(users)

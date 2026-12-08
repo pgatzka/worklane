@@ -1,25 +1,80 @@
 import type { FastifyInstance } from 'fastify'
 import { currentUser, httpError } from '../auth/routes.ts'
 import {
+  NOTE_MAX_LENGTH,
   TASK_TYPE_COLORS,
   TASK_TYPE_ICONS,
   TASK_TYPE_NAME_MAX_LENGTH,
 } from '../db/schema.ts'
 import type { ProjectRepository } from '../projects/repository.ts'
-import { TaskTypeInUseError, TaskTypeNameTakenError } from './repository.ts'
-import type { TaskTypeInput, TaskTypeRepository } from './repository.ts'
+import type { TaskStateRepository } from '../taskStates/repository.ts'
+import {
+  TaskTypeInUseError,
+  TaskTypeNameTakenError,
+  WorkflowStateInUseError,
+} from './repository.ts'
+import type {
+  TaskTypeInput,
+  TaskTypeRepository,
+  Workflow,
+} from './repository.ts'
+
+// Also what an account sends to change the workflow of a type.
+const workflowSchema = {
+  type: 'object',
+  required: ['startStateId', 'stateIds', 'transitions'],
+  additionalProperties: false,
+  properties: {
+    // The state a new task of the type gets.
+    startStateId: { type: 'string', format: 'uuid' },
+    stateIds: {
+      type: 'array',
+      items: { type: 'string', format: 'uuid' },
+      uniqueItems: true,
+    },
+    // The moves a task of the type can make.
+    transitions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['fromStateId', 'toStateId'],
+        additionalProperties: false,
+        properties: {
+          fromStateId: { type: 'string', format: 'uuid' },
+          toStateId: { type: 'string', format: 'uuid' },
+          description: {
+            type: 'string',
+            maxLength: NOTE_MAX_LENGTH,
+            default: '',
+          },
+        },
+      },
+    },
+  },
+} as const
 
 const taskTypeSchema = {
   type: 'object',
-  required: ['id', 'projectId', 'name', 'color', 'icon', 'taskCount'],
+  required: [
+    'id',
+    'projectId',
+    'name',
+    'description',
+    'color',
+    'icon',
+    'taskCount',
+    'workflow',
+  ],
   properties: {
     id: { type: 'string' },
     projectId: { type: 'string' },
     name: { type: 'string' },
+    description: { type: 'string' },
     color: { type: 'string', enum: TASK_TYPE_COLORS },
     icon: { type: 'string', enum: TASK_TYPE_ICONS },
     // How many tasks have the type; it can be deleted when this is 0.
     taskCount: { type: 'integer' },
+    workflow: workflowSchema,
   },
 } as const
 
@@ -30,6 +85,7 @@ const inputProperties = {
     maxLength: TASK_TYPE_NAME_MAX_LENGTH,
     pattern: '\\S',
   },
+  description: { type: 'string', maxLength: NOTE_MAX_LENGTH, default: '' },
   color: { type: 'string', enum: TASK_TYPE_COLORS },
   icon: { type: 'string', enum: TASK_TYPE_ICONS },
 } as const
@@ -73,6 +129,7 @@ function nameTaken(error: unknown) {
 export function registerTaskTypeRoutes(
   app: FastifyInstance,
   taskTypes: TaskTypeRepository,
+  taskStates: TaskStateRepository,
   projects: ProjectRepository,
 ) {
   // All task types, or with ?projectId= the types of one project.
@@ -92,14 +149,14 @@ export function registerTaskTypeRoutes(
     { schema: { body: newTaskTypeSchema, response: { 201: taskTypeSchema } } },
     async (request, reply) => {
       const user = currentUser(request)
-      const { projectId, name, color, icon } = request.body
+      const { projectId, name, description, color, icon } = request.body
       if (!(await projects.find(projectId, user.id))) {
         throw httpError(400, 'There is no such project.', 'unknown_project')
       }
       try {
         const type = await taskTypes.create(
           projectId,
-          { name: name.trim(), color, icon },
+          { name: name.trim(), description: description.trim(), color, icon },
           user.id,
         )
         return await reply.status(201).send(type)
@@ -119,11 +176,11 @@ export function registerTaskTypeRoutes(
       },
     },
     async (request) => {
-      const { name, color, icon } = request.body
+      const { name, description, color, icon } = request.body
       try {
         const type = await taskTypes.update(
           request.params.id,
-          { name: name.trim(), color, icon },
+          { name: name.trim(), description: description.trim(), color, icon },
           currentUser(request).id,
         )
         if (!type) {
@@ -132,6 +189,101 @@ export function registerTaskTypeRoutes(
         return type
       } catch (error) {
         throw nameTaken(error)
+      }
+    },
+  )
+
+  // Replaces the workflow of a type: the states a task of the type can be
+  // in, the state a new one gets, and the moves between them. Every state
+  // is one of the project. The start state is open, so that a new task
+  // counts as not started, and one state is done, so that a task can be
+  // finished.
+  app.put<TaskTypeParams & { Body: Workflow }>(
+    '/api/task-types/:id/workflow',
+    {
+      schema: {
+        params: taskTypeParamsSchema,
+        body: workflowSchema,
+        response: { 200: taskTypeSchema },
+      },
+    },
+    async (request) => {
+      const type = await taskTypes.find(request.params.id)
+      if (!type) {
+        throw httpError(404, 'There is no such task type.')
+      }
+      const { startStateId, stateIds, transitions } = request.body
+      const states = (await taskStates.list(type.projectId)).filter((state) =>
+        stateIds.includes(state.id),
+      )
+      if (states.length < stateIds.length) {
+        throw httpError(
+          400,
+          'The project has no such task state.',
+          'unknown_state',
+        )
+      }
+      if (
+        !states.some(
+          (state) => state.id === startStateId && state.type === 'open',
+        )
+      ) {
+        throw httpError(
+          400,
+          'The start state must be an open state of the workflow.',
+          'invalid_start',
+        )
+      }
+      if (!states.some((state) => state.type === 'done')) {
+        throw httpError(
+          400,
+          'A workflow needs at least one state of the type done.',
+          'no_done',
+        )
+      }
+      const seen = new Set<string>()
+      for (const { fromStateId, toStateId } of transitions) {
+        const key = `${fromStateId} ${toStateId}`
+        if (
+          fromStateId === toStateId ||
+          !stateIds.includes(fromStateId) ||
+          !stateIds.includes(toStateId) ||
+          seen.has(key)
+        ) {
+          throw httpError(
+            400,
+            'Every transition goes between two different states of the workflow, and only once.',
+            'invalid_transition',
+          )
+        }
+        seen.add(key)
+      }
+      try {
+        const changed = await taskTypes.setWorkflow(
+          type.id,
+          {
+            startStateId,
+            stateIds,
+            transitions: transitions.map((transition) => ({
+              ...transition,
+              description: transition.description.trim(),
+            })),
+          },
+          currentUser(request).id,
+        )
+        if (!changed) {
+          throw httpError(404, 'There is no such task type.')
+        }
+        return changed
+      } catch (error) {
+        if (error instanceof WorkflowStateInUseError) {
+          throw httpError(
+            409,
+            'Tasks of this type are in a state that the workflow would lose.',
+            'state_in_use',
+          )
+        }
+        throw error
       }
     },
   )

@@ -18,14 +18,14 @@ export type TaskState = {
   id: string
   projectId: string
   name: string
+  /** What the state means; empty for none. */
+  description: string
   type: TaskStateType
-  /** Whether new tasks of the project get this state. It is open then. */
-  isDefault: boolean
   /** How many tasks are in the state; it can be deleted when this is 0. */
   taskCount: number
 }
 
-export type TaskStateInput = Pick<TaskState, 'name' | 'type'>
+export type TaskStateInput = Pick<TaskState, 'name' | 'description' | 'type'>
 
 // The backend enforces the same limit.
 export const TASK_STATE_NAME_MAX_LENGTH = 50
@@ -56,8 +56,10 @@ export function createTaskState(
 }
 
 /**
- * Fails with the code is_default or last_done when the type changes and
- * the project would lose its default state or its last done state.
+ * Fails when the type changes and something would lose a state it needs:
+ * with the code is_start when a workflow starts with the state, last_done
+ * when it is the only done state of the project or of a workflow, and
+ * last_open when it is the only open state of the project.
  */
 export function changeTaskState(
   id: string,
@@ -66,14 +68,10 @@ export function changeTaskState(
   return request(`/api/task-states/${id}`, { method: 'PATCH', body: state })
 }
 
-/** New tasks of the project get this state, which must be open. */
-export function makeDefaultTaskState(id: string): Promise<TaskState> {
-  return request(`/api/task-states/${id}/make-default`, { method: 'POST' })
-}
-
 /**
- * Fails with the code in_use when a task is in the state, and with
- * is_default or last_done like changeTaskState.
+ * Takes the state out of every workflow as well. Fails with the code
+ * in_use when a task is in the state, and with is_start, last_done or
+ * last_open like changeTaskState.
  */
 export function deleteTaskState(id: string): Promise<void> {
   return request(`/api/task-states/${id}`, { method: 'DELETE' })

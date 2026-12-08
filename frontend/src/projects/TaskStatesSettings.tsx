@@ -8,30 +8,31 @@ import {
   createTaskState,
   deleteTaskState,
   listTaskStates,
-  makeDefaultTaskState,
   TASK_STATE_NAME_MAX_LENGTH,
   TASK_STATE_TYPE_LABELS,
   TASK_STATE_TYPES,
 } from '../taskStates/api.ts'
 import type { TaskState, TaskStateInput } from '../taskStates/api.ts'
 import TaskStateBadge from '../taskStates/TaskStateBadge.tsx'
+import { NOTE_MAX_LENGTH } from '../taskTypes/api.ts'
 import type { Project } from './api.ts'
 import { taskCountText } from './taskCountText.ts'
 import './ProjectsPage.css'
 
 /** Why a state has to stay as it is, when it has to. */
-type Needed = 'default' | 'last_done' | undefined
+type Needed = 'last_open' | 'last_done' | undefined
 
-// Every project keeps its default state, which is open, and at least one
-// done state. The backend enforces the same rules.
+// Every project keeps at least one open and one done state. The backend
+// enforces the same rules, and those of the workflows: see REFUSALS.
 function neededFor(state: TaskState, states: TaskState[]): Needed {
-  if (state.isDefault) {
-    return 'default'
+  if (state.type === 'in_progress') {
+    return undefined
   }
-  const doneStates = states.filter((each) => each.type === 'done')
-  return state.type === 'done' && doneStates.length === 1
-    ? 'last_done'
-    : undefined
+  const same = states.filter((each) => each.type === state.type)
+  if (same.length > 1) {
+    return undefined
+  }
+  return state.type === 'open' ? 'last_open' : 'last_done'
 }
 
 const TYPE_HINTS = {
@@ -41,10 +42,26 @@ const TYPE_HINTS = {
 }
 
 const NEEDED_HINTS = {
-  default:
-    'New tasks get this state, so it stays open. Make another state the default to change it.',
+  last_open:
+    'This is the only open state, and a project needs one. Add another to change it.',
   last_done:
     'This is the only done state, and a project needs one. Add another to change it.',
+}
+
+// Why the backend did not change or delete a state, by its code.
+const REFUSALS: Record<string, string> = {
+  is_start:
+    'New tasks of a task type get this state. Give the workflow of that type another start state first.',
+  last_open: 'A project needs at least one open state.',
+  last_done:
+    'This is the only done state of the project or of a workflow. Add another done state there first.',
+  in_use: 'A task is in this state by now, so it stays.',
+}
+
+function refusalOf(error: unknown) {
+  return error instanceof ApiError && error.code
+    ? REFUSALS[error.code]
+    : undefined
 }
 
 type StateFormProps = {
@@ -69,10 +86,13 @@ function TaskStateForm({
   onCancel,
 }: StateFormProps) {
   const [name, setName] = useState(initial.name)
+  const [description, setDescription] = useState(initial.description)
   const [type, setType] = useState(initial.type)
   const [nameError, setNameError] = useState<'missing' | 'taken' | null>(null)
   const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
+  // What went wrong: true when the server did not answer, or why it
+  // refused.
+  const [failed, setFailed] = useState<string | boolean>(false)
   const nameInput = useRef<HTMLInputElement>(null)
   const id = useId()
 
@@ -91,14 +111,14 @@ function TaskStateForm({
     setSaving(true)
     setFailed(false)
     try {
-      await onSubmit({ name, type })
+      await onSubmit({ name, description, type })
     } catch (error) {
       setSaving(false)
       if (error instanceof ApiError && error.code === 'name_taken') {
         setNameError('taken')
         nameInput.current?.focus()
       } else {
-        setFailed(true)
+        setFailed(refusalOf(error) ?? true)
       }
     }
   }
@@ -134,6 +154,19 @@ function TaskStateForm({
         )}
       </label>
 
+      <label className="field">
+        <span className="field-label">
+          Description <span className="muted">(optional)</span>
+        </span>
+        <textarea
+          className="input settings-note"
+          placeholder="What it means that a task is in this state"
+          maxLength={NOTE_MAX_LENGTH}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </label>
+
       <div className="field">
         <span id={`${id}-type`} className="field-label">
           Counts as
@@ -164,7 +197,11 @@ function TaskStateForm({
       {failed && (
         <div className="alert alert-danger" role="alert">
           <span className="alert-title">Could not save the task state</span>
-          <span>Nothing was lost. Check your connection and try again.</span>
+          <span>
+            {typeof failed === 'string'
+              ? failed
+              : 'Nothing was lost. Check your connection and try again.'}
+          </span>
         </div>
       )}
       <div className="settings-form-actions">
@@ -179,11 +216,15 @@ function TaskStateForm({
   )
 }
 
-const NEW_STATE: TaskStateInput = { name: '', type: 'in_progress' }
+const NEW_STATE: TaskStateInput = {
+  name: '',
+  description: '',
+  type: 'in_progress',
+}
 
 function deleteTitle(state: TaskState, needed: Needed) {
-  if (needed === 'default') {
-    return 'The default state cannot be deleted'
+  if (needed === 'last_open') {
+    return 'The only open state cannot be deleted'
   }
   if (needed === 'last_done') {
     return 'The only done state cannot be deleted'
@@ -200,10 +241,9 @@ export default function TaskStatesSettings({ project }: { project: Project }) {
   const [attempt, setAttempt] = useState(0)
   // The id of the state whose form is open, or 'new' for the form that adds.
   const [editing, setEditing] = useState<string | null>(null)
-  // What went wrong with a delete or with making a state the default.
-  const [actionFailed, setActionFailed] = useState<
-    'delete_refused' | 'delete' | 'default' | null
-  >(null)
+  // What went wrong with a delete: true when the server did not answer,
+  // or why it refused.
+  const [deleteFailed, setDeleteFailed] = useState<string | boolean>(false)
 
   useEffect(() => {
     let ignore = false
@@ -227,7 +267,7 @@ export default function TaskStatesSettings({ project }: { project: Project }) {
 
   function open(target: string | null) {
     setEditing(target)
-    setActionFailed(null)
+    setDeleteFailed(false)
   }
 
   async function add(input: TaskStateInput) {
@@ -246,30 +286,17 @@ export default function TaskStatesSettings({ project }: { project: Project }) {
     open(null)
   }
 
-  async function makeDefault(state: TaskState) {
-    setActionFailed(null)
-    try {
-      await makeDefaultTaskState(state.id)
-      setStates((current) =>
-        current.map((each) => ({ ...each, isDefault: each.id === state.id })),
-      )
-    } catch {
-      setActionFailed('default')
-    }
-  }
-
   async function remove(state: TaskState) {
-    setActionFailed(null)
+    setDeleteFailed(false)
     try {
       await deleteTaskState(state.id)
       setStates((current) => current.filter((each) => each.id !== state.id))
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        // Something changed since the list was loaded; load it again.
-        setActionFailed('delete_refused')
+      const refusal = refusalOf(error)
+      setDeleteFailed(refusal ?? true)
+      if (refusal) {
+        // Something may have changed since the list was loaded.
         setAttempt((count) => count + 1)
-      } else {
-        setActionFailed('delete')
       }
     }
   }
@@ -332,16 +359,12 @@ export default function TaskStatesSettings({ project }: { project: Project }) {
         </div>
       )}
 
-      {actionFailed && (
+      {deleteFailed && (
         <div className="alert alert-danger" role="alert">
-          <span className="alert-title">
-            {actionFailed === 'default'
-              ? 'Could not change the default state'
-              : 'Could not delete the task state'}
-          </span>
+          <span className="alert-title">Could not delete the task state</span>
           <span>
-            {actionFailed === 'delete_refused'
-              ? 'The project needs this state by now, or a task is in it, so it stays.'
+            {typeof deleteFailed === 'string'
+              ? deleteFailed
               : 'Nothing changed. Check your connection and try again.'}
           </span>
         </div>
@@ -380,26 +403,12 @@ export default function TaskStatesSettings({ project }: { project: Project }) {
                 </span>
                 <span className="settings-item-name">
                   {state.name}
-                  {state.isDefault && (
-                    <span
-                      className="states-item-default muted"
-                      title="New tasks get this state"
-                    >
-                      Default
+                  {state.description && (
+                    <span className="settings-item-note muted">
+                      {state.description}
                     </span>
                   )}
                 </span>
-                {state.type === 'open' && !state.isDefault && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost states-item-make-default"
-                    aria-label={`Make ${state.name} the default`}
-                    title="New tasks get this state"
-                    onClick={() => void makeDefault(state)}
-                  >
-                    Make default
-                  </button>
-                )}
                 <span className="settings-item-count muted">
                   {taskCountText(state.taskCount)}
                 </span>

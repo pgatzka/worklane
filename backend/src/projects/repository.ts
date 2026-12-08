@@ -8,7 +8,11 @@ import {
   taskTypes,
 } from '../db/schema.ts'
 import { STARTER_TASK_STATES } from '../taskStates/repository.ts'
-import { STARTER_TASK_TYPE } from '../taskTypes/repository.ts'
+import {
+  insertWorkflow,
+  STARTER_TASK_TYPE,
+  starterWorkflow,
+} from '../taskTypes/repository.ts'
 
 /** A project as one user sees it: with whether it is their favorite. */
 export type Project = typeof projects.$inferSelect & { favorite: boolean }
@@ -28,8 +32,9 @@ export type ProjectRepository = {
   /** Returns undefined when there is no such project. */
   find(id: string, userId: string): Promise<Project | undefined>
   /**
-   * Also gives the project its first task type, STARTER_TASK_TYPE, and
-   * its first task states, STARTER_TASK_STATES.
+   * Also gives the project its first task states, STARTER_TASK_STATES,
+   * and its first task type, STARTER_TASK_TYPE, with the workflow that
+   * every new type gets.
    * actorId is the user who creates the project, or null for the system.
    * Throws ProjectKeyTakenError or ProjectNameTakenError when another
    * project has the key or the name; names are compared without case.
@@ -86,16 +91,21 @@ export function createProjectRepository(db: Database): ProjectRepository {
             .insert(projects)
             .values({ ...project, ...by })
             .returning()
-          await tx
+          const states = await tx
+            .insert(taskStates)
+            .values(
+              STARTER_TASK_STATES.map((state) => ({
+                ...state,
+                projectId: inserted.id,
+                ...by,
+              })),
+            )
+            .returning({ id: taskStates.id, type: taskStates.type })
+          const [type] = await tx
             .insert(taskTypes)
             .values({ ...STARTER_TASK_TYPE, projectId: inserted.id, ...by })
-          await tx.insert(taskStates).values(
-            STARTER_TASK_STATES.map((state) => ({
-              ...state,
-              projectId: inserted.id,
-              ...by,
-            })),
-          )
+            .returning({ id: taskTypes.id })
+          await insertWorkflow(tx, type.id, starterWorkflow(states), actorId)
           return inserted
         })
         return { ...created, favorite: false }
