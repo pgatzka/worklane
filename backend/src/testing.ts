@@ -2,6 +2,11 @@
 import { buildApp } from './app.ts'
 import { hashPassword } from './auth/passwords.ts'
 import type { NewSession, SessionRepository } from './auth/sessionRepository.ts'
+import {
+  ProjectKeyTakenError,
+  ProjectNameTakenError,
+} from './projects/repository.ts'
+import type { Project, ProjectRepository } from './projects/repository.ts'
 import type { Task, TaskRepository } from './tasks/repository.ts'
 import { UsernameTakenError } from './users/repository.ts'
 import type { Role, User, UserRepository } from './users/repository.ts'
@@ -12,12 +17,70 @@ function id(prefix: number, index: number) {
   return `0000000${prefix}-0000-4000-8000-00000000000${index}`
 }
 
+type StoredProject = Omit<Project, 'favorite'>
+
+export function memoryProjects(): ProjectRepository & {
+  stored: StoredProject[]
+  /** One "userId projectId" entry per favorite. */
+  favorites: Set<string>
+} {
+  const stored: StoredProject[] = []
+  const favorites = new Set<string>()
+  function seenBy(userId: string) {
+    return (project: StoredProject) => ({
+      ...project,
+      favorite: favorites.has(`${userId} ${project.id}`),
+    })
+  }
+  return {
+    stored,
+    favorites,
+    async list(userId) {
+      return stored
+        .toSorted((a, b) => a.name.localeCompare(b.name))
+        .map(seenBy(userId))
+    },
+    async find(projectId, userId) {
+      const project = stored.find((existing) => existing.id === projectId)
+      return project && seenBy(userId)(project)
+    },
+    async create(project, actorId) {
+      if (stored.some((existing) => existing.key === project.key)) {
+        throw new ProjectKeyTakenError(project.key)
+      }
+      const name = project.name.toLowerCase()
+      if (stored.some((existing) => existing.name.toLowerCase() === name)) {
+        throw new ProjectNameTakenError(project.name)
+      }
+      const created = {
+        id: id(2, stored.length),
+        createdAt: NOW,
+        createdBy: actorId,
+        updatedAt: NOW,
+        updatedBy: actorId,
+        ...project,
+      }
+      stored.push(created)
+      return { ...created, favorite: false }
+    },
+    async setFavorite(projectId, userId, favorite) {
+      if (favorite) {
+        favorites.add(`${userId} ${projectId}`)
+      } else {
+        favorites.delete(`${userId} ${projectId}`)
+      }
+    },
+  }
+}
+
 export function memoryTasks(): TaskRepository & { stored: Task[] } {
   const stored: Task[] = []
   return {
     stored,
-    async list() {
-      return stored.toReversed()
+    async list(projectId) {
+      return stored
+        .filter((task) => !projectId || task.projectId === projectId)
+        .toReversed()
     },
     async create(task, actorId) {
       const created = {
@@ -127,11 +190,17 @@ export function memorySessions(
 
 /** An app on in-memory repositories, which the tests can inspect. */
 export function buildTestApp(overrides: { tasks?: TaskRepository } = {}) {
+  const projects = memoryProjects()
   const tasks = memoryTasks()
   const users = memoryUsers()
   const sessions = memorySessions(users)
-  const app = buildApp({ tasks: overrides.tasks ?? tasks, users, sessions })
-  return { app, tasks, users, sessions }
+  const app = buildApp({
+    projects,
+    tasks: overrides.tasks ?? tasks,
+    users,
+    sessions,
+  })
+  return { app, projects, tasks, users, sessions }
 }
 
 type TestApp = ReturnType<typeof buildTestApp>
@@ -151,6 +220,12 @@ export async function addUser(
     },
     null,
   )
+}
+
+/** Adds a project that the system created; its key is P and a number. */
+export function addProject({ projects }: TestApp, name = 'Website') {
+  const key = `P${projects.stored.length}`
+  return projects.create({ key, name, description: '' }, null)
 }
 
 /** Signs in and returns the headers that carry the session. */

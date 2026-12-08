@@ -1,8 +1,9 @@
 # worklane
 
-A task list. You sign in, create tasks with a title and a description,
-and they are stored in a PostgreSQL database. Admins create the accounts
-of the other users.
+A task list. You sign in, create projects and add tasks to them, each
+with a title and a description, and they are stored in a PostgreSQL
+database. The projects you mark as favorites show up in the sidebar.
+Admins create the accounts of the other users.
 
 The project is an npm workspace with two packages:
 
@@ -99,7 +100,7 @@ Everything except the sign-in page needs an account. An account has one
 of two roles:
 
 - `admin` has full access, including the Users page
-- `user` can work with the tasks
+- `user` can work with the projects and the tasks
 
 When the backend starts and the database has no account, it creates the
 account `admin` with the password from `ADMIN_PASSWORD`. Without that

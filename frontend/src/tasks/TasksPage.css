@@ -36,9 +36,33 @@
   border-bottom: 0;
 }
 
+/* The title, and at the other end the project the task belongs to. */
+.tasks-item-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
 .tasks-item-title {
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
+}
+
+.tasks-item-project {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks-item-project:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .tasks-item-description {

@@ -1,0 +1,109 @@
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm'
+import type { Database } from '../db/client.ts'
+import { violatedUniqueConstraint } from '../db/errors.ts'
+import { projectFavorites, projects } from '../db/schema.ts'
+
+/** A project as one user sees it: with whether it is their favorite. */
+export type Project = typeof projects.$inferSelect & { favorite: boolean }
+
+export type NewProject = {
+  key: string
+  name: string
+  description: string
+}
+
+export class ProjectKeyTakenError extends Error {}
+export class ProjectNameTakenError extends Error {}
+
+export type ProjectRepository = {
+  /** All projects by name; `favorite` is from the view of userId. */
+  list(userId: string): Promise<Project[]>
+  /** Returns undefined when there is no such project. */
+  find(id: string, userId: string): Promise<Project | undefined>
+  /**
+   * actorId is the user who creates the project, or null for the system.
+   * Throws ProjectKeyTakenError or ProjectNameTakenError when another
+   * project has the key or the name; names are compared without case.
+   */
+  create(project: NewProject, actorId: string | null): Promise<Project>
+  /**
+   * Marks an existing project as a favorite of the user, or removes the
+   * mark. Doing either twice changes nothing.
+   */
+  setFavorite(id: string, userId: string, favorite: boolean): Promise<void>
+}
+
+export function createProjectRepository(db: Database): ProjectRepository {
+  function select(userId: string) {
+    return db
+      .select({
+        ...getTableColumns(projects),
+        favorite: sql<boolean>`${projectFavorites.id} is not null`,
+      })
+      .from(projects)
+      .leftJoin(
+        projectFavorites,
+        and(
+          eq(projectFavorites.projectId, projects.id),
+          eq(projectFavorites.userId, userId),
+        ),
+      )
+  }
+
+  return {
+    list(userId) {
+      return select(userId).orderBy(
+        asc(sql`lower(${projects.name})`),
+        asc(projects.id),
+      )
+    },
+
+    async find(id, userId) {
+      const [project] = await select(userId).where(eq(projects.id, id))
+      return project
+    },
+
+    async create(project, actorId) {
+      try {
+        const [created] = await db
+          .insert(projects)
+          .values({ ...project, createdBy: actorId, updatedBy: actorId })
+          .returning()
+        return { ...created, favorite: false }
+      } catch (error) {
+        // The names of the constraints are set in ../db/schema.ts.
+        const constraint = violatedUniqueConstraint(error)
+        if (constraint === 'projects_key_unique') {
+          throw new ProjectKeyTakenError(project.key, { cause: error })
+        }
+        if (constraint === 'projects_name_unique') {
+          throw new ProjectNameTakenError(project.name, { cause: error })
+        }
+        throw error
+      }
+    },
+
+    async setFavorite(id, userId, favorite) {
+      if (favorite) {
+        await db
+          .insert(projectFavorites)
+          .values({
+            projectId: id,
+            userId,
+            createdBy: userId,
+            updatedBy: userId,
+          })
+          .onConflictDoNothing()
+      } else {
+        await db
+          .delete(projectFavorites)
+          .where(
+            and(
+              eq(projectFavorites.projectId, id),
+              eq(projectFavorites.userId, userId),
+            ),
+          )
+      }
+    },
+  }
+}

@@ -1,13 +1,16 @@
 import Fastify from 'fastify'
 import type { FastifyServerOptions } from 'fastify'
-import { currentUser, registerAuth } from './auth/routes.ts'
+import { currentUser, httpError, registerAuth } from './auth/routes.ts'
 import type { SessionRepository } from './auth/sessionRepository.ts'
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
+import type { ProjectRepository } from './projects/repository.ts'
+import { registerProjectRoutes } from './projects/routes.ts'
 import type { NewTask, TaskRepository } from './tasks/repository.ts'
 import type { UserRepository } from './users/repository.ts'
 import { registerUserRoutes } from './users/routes.ts'
 
 type AppOptions = {
+  projects: ProjectRepository
   tasks: TaskRepository
   users: UserRepository
   sessions: SessionRepository
@@ -16,9 +19,10 @@ type AppOptions = {
 
 const taskSchema = {
   type: 'object',
-  required: ['id', 'title', 'description', 'createdAt'],
+  required: ['id', 'projectId', 'title', 'description', 'createdAt'],
   properties: {
     id: { type: 'string' },
+    projectId: { type: 'string' },
     title: { type: 'string' },
     description: { type: 'string' },
     createdAt: { type: 'string', format: 'date-time' },
@@ -27,9 +31,10 @@ const taskSchema = {
 
 const newTaskSchema = {
   type: 'object',
-  required: ['title'],
+  required: ['projectId', 'title'],
   additionalProperties: false,
   properties: {
+    projectId: { type: 'string', format: 'uuid' },
     // \S: at least one character that is not whitespace.
     title: { type: 'string', maxLength: TITLE_MAX_LENGTH, pattern: '\\S' },
     description: {
@@ -40,7 +45,13 @@ const newTaskSchema = {
   },
 } as const
 
+const taskQuerySchema = {
+  type: 'object',
+  properties: { projectId: { type: 'string', format: 'uuid' } },
+} as const
+
 export function buildApp({
+  projects,
   tasks,
   users,
   sessions,
@@ -68,23 +79,35 @@ export function buildApp({
   // see Access in ./auth/routes.ts.
   registerAuth(app, { users, sessions })
   registerUserRoutes(app, users, sessions)
+  registerProjectRoutes(app, projects)
 
-  app.get(
+  // All tasks, or with ?projectId= the tasks of one project.
+  app.get<{ Querystring: { projectId?: string } }>(
     '/api/tasks',
-    { schema: { response: { 200: { type: 'array', items: taskSchema } } } },
-    () => tasks.list(),
+    {
+      schema: {
+        querystring: taskQuerySchema,
+        response: { 200: { type: 'array', items: taskSchema } },
+      },
+    },
+    (request) => tasks.list(request.query.projectId),
   )
 
   app.post<{ Body: NewTask }>(
     '/api/tasks',
     { schema: { body: newTaskSchema, response: { 201: taskSchema } } },
     async (request, reply) => {
+      const user = currentUser(request)
+      if (!(await projects.find(request.body.projectId, user.id))) {
+        throw httpError(400, 'There is no such project.', 'unknown_project')
+      }
       const task = await tasks.create(
         {
+          projectId: request.body.projectId,
           title: request.body.title.trim(),
           description: request.body.description.trim(),
         },
-        currentUser(request).id,
+        user.id,
       )
       return reply.status(201).send(task)
     },

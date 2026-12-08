@@ -1,12 +1,22 @@
 import { expect, test } from 'vitest'
 import type { Task } from './tasks/repository.ts'
-import { buildTestApp, signedIn } from './testing.ts'
+import { addProject, buildTestApp, signedIn } from './testing.ts'
 
 type TestApp = ReturnType<typeof buildTestApp>
 
+const UNKNOWN_ID = '99999999-0000-4000-8000-000000000000'
+
+// Puts the task into the first project, which is added when there is none,
+// unless the payload names a project itself.
 async function createTask(api: TestApp, payload: object) {
   const headers = await signedIn(api)
-  return api.app.inject({ method: 'POST', url: '/api/tasks', payload, headers })
+  const [project = await addProject(api)] = api.projects.stored
+  return api.app.inject({
+    method: 'POST',
+    url: '/api/tasks',
+    payload: { projectId: project.id, ...payload },
+    headers,
+  })
 }
 
 test('creates a task and returns it', async () => {
@@ -20,6 +30,7 @@ test('creates a task and returns it', async () => {
   expect(response.statusCode).toBe(201)
   expect(response.json()).toEqual({
     id: '00000000-0000-4000-8000-000000000000',
+    projectId: '00000002-0000-4000-8000-000000000000',
     title: 'Write the report',
     description: 'For the monthly review',
     createdAt: '2026-12-08T10:00:00.000Z',
@@ -52,6 +63,24 @@ test('lists the tasks, newest first', async () => {
   expect(response.json().map((task: Task) => task.title)).toEqual([
     'Second',
     'First',
+  ])
+})
+
+test('lists only the tasks of a project when one is asked for', async () => {
+  const api = buildTestApp()
+  const website = await addProject(api, 'Website')
+  const app = await addProject(api, 'App')
+  await createTask(api, { title: 'Fix the footer', projectId: website.id })
+  await createTask(api, { title: 'Ship the beta', projectId: app.id })
+
+  const response = await api.app.inject({
+    method: 'GET',
+    url: `/api/tasks?projectId=${app.id}`,
+    headers: await signedIn(api),
+  })
+
+  expect(response.json().map((task: Task) => task.title)).toEqual([
+    'Ship the beta',
   ])
 })
 
@@ -92,6 +121,9 @@ test.each([
     { title: 'Ok', description: 'x'.repeat(5001) },
   ],
   ['a title that is not text', { title: { nested: true } }],
+  ['a missing project', { title: 'Ok', projectId: undefined }],
+  ['a project that does not exist', { title: 'Ok', projectId: UNKNOWN_ID }],
+  ['a project id that is not an id', { title: 'Ok', projectId: 'website' }],
 ])('rejects %s', async (_name, payload) => {
   const api = buildTestApp()
   const { tasks } = api

@@ -48,5 +48,6 @@ npm run build
 
 ## Conventions
 
+@.claude/conventions/no-backward-compatibility.md
 @.claude/conventions/page-layout.md
 @.claude/conventions/table-base-columns.md

@@ -7,22 +7,49 @@ import {
   TITLE_MAX_LENGTH,
 } from './api.ts'
 import type { Task } from './api.ts'
+import { projectHref } from '../projects/api.ts'
+import type { Project } from '../projects/api.ts'
 import './TasksPage.css'
 
-function CreateTaskForm({ onCreated }: { onCreated: (task: Task) => void }) {
+type BoardProps = {
+  /** Every project, for the project picker and the name on each task. */
+  projects: Project[]
+  /** When given: only the tasks of this project, and new ones go into it. */
+  project?: Project
+}
+
+function CreateTaskForm({
+  projects,
+  project,
+  onCreated,
+}: BoardProps & { onCreated: (task: Task) => void }) {
+  // With a single project there is nothing to choose.
+  const [projectId, setProjectId] = useState(
+    project?.id ?? (projects.length === 1 ? projects[0].id : ''),
+  )
+  const [projectMissing, setProjectMissing] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [titleMissing, setTitleMissing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const projectSelect = useRef<HTMLSelectElement>(null)
   const titleInput = useRef<HTMLInputElement>(null)
+  const projectErrorId = useId()
   const titleErrorId = useId()
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (title.trim() === '') {
-      setTitleMissing(true)
+    const noProject = projectId === ''
+    const noTitle = title.trim() === ''
+    setProjectMissing(noProject)
+    setTitleMissing(noTitle)
+    if (noProject) {
+      projectSelect.current?.focus()
+      return
+    }
+    if (noTitle) {
       titleInput.current?.focus()
       return
     }
@@ -30,7 +57,7 @@ function CreateTaskForm({ onCreated }: { onCreated: (task: Task) => void }) {
     setSaving(true)
     setFailed(false)
     try {
-      onCreated(await createTask({ title, description }))
+      onCreated(await createTask({ projectId, title, description }))
       setTitle('')
       setDescription('')
     } catch {
@@ -48,6 +75,36 @@ function CreateTaskForm({ onCreated }: { onCreated: (task: Task) => void }) {
       noValidate
       onSubmit={handleSubmit}
     >
+      {!project && (
+        <label className="field">
+          <span className="field-label">Project</span>
+          <select
+            ref={projectSelect}
+            className="input"
+            value={projectId}
+            aria-invalid={projectMissing}
+            aria-describedby={projectMissing ? projectErrorId : undefined}
+            onChange={(event) => {
+              setProjectId(event.target.value)
+              setProjectMissing(false)
+            }}
+          >
+            <option value="" disabled>
+              Choose a project
+            </option>
+            {projects.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.key} · {option.name}
+              </option>
+            ))}
+          </select>
+          {projectMissing && (
+            <span id={projectErrorId} className="field-error">
+              Choose a project.
+            </span>
+          )}
+        </label>
+      )}
       <label className="field">
         <span className="field-label">Title</span>
         <input
@@ -108,14 +165,17 @@ function TaskListSkeleton() {
   )
 }
 
-export default function TasksPage() {
+/** The form that creates a task beside the list of tasks. */
+export function TaskBoard({ projects, project }: BoardProps) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const projectId = project?.id
+  const projectById = new Map(projects.map((each) => [each.id, each]))
 
   useEffect(() => {
     let ignore = false
-    listTasks().then(
+    listTasks(projectId).then(
       (loaded) => {
         if (!ignore) {
           setTasks(loaded)
@@ -131,7 +191,7 @@ export default function TasksPage() {
     return () => {
       ignore = true
     }
-  }, [attempt])
+  }, [attempt, projectId])
 
   function retry() {
     setLoad('loading')
@@ -139,65 +199,97 @@ export default function TasksPage() {
   }
 
   return (
-    <main className="page">
-      <h1>Tasks</h1>
-
-      <div className="page-split">
-        <div className="page-split-side">
+    <div className="page-split">
+      <div className="page-split-side">
+        {project || projects.length > 0 ? (
           <CreateTaskForm
+            projects={projects}
+            project={project}
             onCreated={(task) => setTasks((current) => [task, ...current])}
           />
+        ) : (
+          <div className="empty">
+            <h3>Create a project first</h3>
+            <p>Every task belongs to a project, and there is none yet.</p>
+            <a className="btn btn-primary" href="#projects">
+              Go to projects
+            </a>
+          </div>
+        )}
+      </div>
+
+      <section className="page-section" aria-labelledby="tasks-heading">
+        <div className="page-section-header">
+          <h2 id="tasks-heading">{project ? 'Tasks' : 'All tasks'}</h2>
+          {load === 'ready' && tasks.length > 0 && (
+            <span className="muted">{tasks.length}</span>
+          )}
         </div>
 
-        <section className="page-section" aria-labelledby="tasks-heading">
-          <div className="page-section-header">
-            <h2 id="tasks-heading">All tasks</h2>
-            {load === 'ready' && tasks.length > 0 && (
-              <span className="muted">{tasks.length}</span>
-            )}
+        {load === 'loading' && <TaskListSkeleton />}
+
+        {load === 'failed' && (
+          <div className="alert alert-danger" role="alert">
+            <span className="alert-title">Could not load the tasks</span>
+            <span>The server did not answer. Your tasks are still saved.</span>
+            <button
+              type="button"
+              className="btn btn-secondary tasks-alert-action"
+              onClick={retry}
+            >
+              Try again
+            </button>
           </div>
+        )}
 
-          {load === 'loading' && <TaskListSkeleton />}
+        {load === 'ready' && tasks.length === 0 && (
+          <div className="empty">
+            <h3>No tasks yet</h3>
+            <p>
+              {project
+                ? 'Create the first task of this project with the form and it will show up here.'
+                : 'Create your first task with the form and it will show up here.'}
+            </p>
+          </div>
+        )}
 
-          {load === 'failed' && (
-            <div className="alert alert-danger" role="alert">
-              <span className="alert-title">Could not load the tasks</span>
-              <span>
-                The server did not answer. Your tasks are still saved.
-              </span>
-              <button
-                type="button"
-                className="btn btn-secondary tasks-alert-action"
-                onClick={retry}
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          {load === 'ready' && tasks.length === 0 && (
-            <div className="empty">
-              <h3>No tasks yet</h3>
-              <p>
-                Create your first task with the form and it will show up here.
-              </p>
-            </div>
-          )}
-
-          {load !== 'loading' && tasks.length > 0 && (
-            <ul className="card tasks-list">
-              {tasks.map((task) => (
+        {load !== 'loading' && tasks.length > 0 && (
+          <ul className="card tasks-list">
+            {tasks.map((task) => {
+              const taskProject = project
+                ? undefined
+                : projectById.get(task.projectId)
+              return (
                 <li key={task.id} className="tasks-item">
-                  <h3 className="tasks-item-title">{task.title}</h3>
+                  <div className="tasks-item-header">
+                    <h3 className="tasks-item-title">{task.title}</h3>
+                    {taskProject && (
+                      <a
+                        className="tasks-item-project"
+                        href={projectHref(taskProject)}
+                      >
+                        {taskProject.name}
+                      </a>
+                    )}
+                  </div>
                   {task.description && (
                     <p className="tasks-item-description">{task.description}</p>
                   )}
                 </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export default function TasksPage({ projects }: { projects: Project[] }) {
+  return (
+    <main className="page">
+      <h1>Tasks</h1>
+      <TaskBoard projects={projects} />
     </main>
   )
 }

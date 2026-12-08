@@ -62,6 +62,47 @@
   flex: 1;
   flex-direction: column;
   gap: var(--space-1);
+  /* Many favorites scroll instead of pushing the account off the screen. */
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The favorite projects, below the pages. */
+
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-5);
+}
+
+.sidebar-heading {
+  padding: 0 var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.sidebar-hint {
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+
+.sidebar-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-link-text {
+  /* A long name is cut off instead of widening the sidebar. */
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-link {
@@ -135,7 +176,30 @@
   }
 
   .sidebar-nav {
+    flex-flow: row wrap;
+    align-items: center;
+    overflow-y: visible;
+  }
+
+  /* The favorites follow the pages in the same row; the star on a
+     project says how to add one, so the hint is left out. */
+  .sidebar-section {
     flex-direction: row;
+    align-items: center;
+    margin-top: 0;
+  }
+
+  .sidebar-heading,
+  .sidebar-hint {
+    display: none;
+  }
+
+  .sidebar-list {
+    flex-flow: row wrap;
+  }
+
+  .sidebar-list .sidebar-link {
+    max-width: 10rem;
   }
 
   .sidebar-account {

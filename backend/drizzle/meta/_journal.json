@@ -29,6 +29,20 @@
       "when": 1796759581829,
       "tag": "0003_add_users_avatar",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796760291852,
+      "tag": "0004_delete_tasks_without_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796760962411,
+      "tag": "0005_add_projects",
+      "breakpoints": true
     }
   ]
 }

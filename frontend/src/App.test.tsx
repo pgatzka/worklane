@@ -276,3 +276,141 @@ test('returns to the sign-in page when the session has ended', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
 })
+
+const website = {
+  id: 'p1',
+  key: 'WEB',
+  name: 'Website',
+  description: 'The relaunch',
+  favorite: false,
+  createdAt: '2026-12-08T10:00:00.000Z',
+}
+const app = { ...website, id: 'p2', key: 'APP', name: 'App', favorite: true }
+
+function favorites() {
+  return screen.getByRole('region', { name: 'Favorite projects' })
+}
+
+test('lists only the favorite projects in the sidebar', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/projects': () => Response.json([app, website]),
+  })
+
+  render(<App />)
+
+  await screen.findByRole('heading', { name: 'Tasks' })
+  const links = favorites().querySelectorAll('a')
+  expect([...links].map((link) => link.textContent)).toEqual(['App'])
+  expect(links[0].getAttribute('href')).toBe('#projects/p2')
+})
+
+test('says how to get favorites when there are none', async () => {
+  stubApi({ 'GET /api/auth/me': () => Response.json(ada) })
+
+  render(<App />)
+
+  await screen.findByRole('heading', { name: 'Tasks' })
+  expect(favorites().textContent).toContain('Star a project to keep it here.')
+})
+
+test('adds a project to the sidebar when it is starred', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/projects': () => Response.json([website]),
+    'POST /api/projects/p1/favorite': () =>
+      Response.json({ ...website, favorite: true }),
+  })
+  window.location.hash = '#projects'
+  render(<App />)
+
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Add Website to your favorites',
+    }),
+  )
+
+  await waitFor(() =>
+    expect(calls.map((call) => call.route)).toContain(
+      'POST /api/projects/p1/favorite',
+    ),
+  )
+  expect(favorites().querySelector('a')?.textContent).toBe('Website')
+})
+
+test('takes the star back when it cannot be saved', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/projects': () => Response.json([website]),
+    'POST /api/projects/p1/favorite': () => Response.json({}, { status: 500 }),
+  })
+  window.location.hash = '#projects'
+  render(<App />)
+
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Add Website to your favorites',
+    }),
+  )
+
+  expect(await screen.findByText('Could not change the favorite')).toBeTruthy()
+  expect(favorites().querySelector('a')).toBeNull()
+})
+
+test('opens a project with its tasks', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/projects': () => Response.json([app, website]),
+    'GET /api/tasks?projectId=p2': () =>
+      Response.json([
+        {
+          id: 't1',
+          projectId: 'p2',
+          title: 'Ship the beta',
+          description: '',
+          createdAt: '2026-12-08T10:00:00.000Z',
+        },
+      ]),
+  })
+  window.location.hash = '#projects/p2'
+
+  render(<App />)
+
+  const heading = await screen.findByRole('heading', { name: 'App' })
+  expect(heading.tagName).toBe('H1')
+  expect(
+    await screen.findByRole('heading', { name: 'Ship the beta' }),
+  ).toBeTruthy()
+  expect(calls.map((call) => call.route)).not.toContain('GET /api/tasks')
+  expect(favorites().querySelector('a')?.getAttribute('aria-current')).toBe(
+    'page',
+  )
+})
+
+test('says so when the project in the address does not exist', async () => {
+  stubApi({ 'GET /api/auth/me': () => Response.json(ada) })
+  window.location.hash = '#projects/nope'
+
+  render(<App />)
+
+  expect(
+    await screen.findByRole('heading', { name: 'Project not found' }),
+  ).toBeTruthy()
+})
+
+test('offers a retry when the projects cannot be loaded', async () => {
+  let online = false
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'GET /api/projects': () =>
+      online ? Response.json([website]) : Response.json({}, { status: 500 }),
+  })
+  window.location.hash = '#projects'
+  render(<App />)
+  await screen.findByText('Could not load the projects')
+
+  online = true
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByRole('link', { name: 'Website' })).toBeTruthy()
+})

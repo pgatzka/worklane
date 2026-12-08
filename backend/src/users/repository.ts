@@ -1,6 +1,7 @@
 import { asc, count, eq } from 'drizzle-orm'
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import type { Database } from '../db/client.ts'
+import { violatedUniqueConstraint } from '../db/errors.ts'
 import { users } from '../db/schema.ts'
 
 export type User = typeof users.$inferSelect
@@ -46,18 +47,6 @@ export type UserRepository = {
   ): Promise<User | undefined>
 }
 
-const UNIQUE_VIOLATION = '23505'
-
-function isUniqueViolation(error: unknown): boolean {
-  // Drizzle wraps the error of the driver in `cause`.
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) {
-      return true
-    }
-  }
-  return false
-}
-
 export function createUserRepository(db: Database): UserRepository {
   async function update(
     id: string,
@@ -98,7 +87,7 @@ export function createUserRepository(db: Database): UserRepository {
           .returning()
         return created
       } catch (error) {
-        if (isUniqueViolation(error)) {
+        if (violatedUniqueConstraint(error) !== undefined) {
           throw new UsernameTakenError(user.username, { cause: error })
         }
         throw error

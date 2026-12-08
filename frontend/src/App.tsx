@@ -7,6 +7,9 @@ import LoginPage from './auth/LoginPage.tsx'
 import AppShell from './layout/AppShell.tsx'
 import type { Page } from './layout/AppShell.tsx'
 import ProfilePage from './profile/ProfilePage.tsx'
+import ProjectPage from './projects/ProjectPage.tsx'
+import ProjectsPage from './projects/ProjectsPage.tsx'
+import { useProjects } from './projects/useProjects.ts'
 import TasksPage from './tasks/TasksPage.tsx'
 import ThemePreview from './ThemePreview.tsx'
 import UsersPage from './users/UsersPage.tsx'
@@ -18,6 +21,104 @@ function subscribeToHash(notify: () => void) {
 
 function useHash() {
   return useSyncExternalStore(subscribeToHash, () => window.location.hash)
+}
+
+const PROJECT_HASH = '#projects/'
+
+type WorkspaceProps = {
+  user: User
+  hash: string
+  signOutFailed: boolean
+  onSignOut: () => void
+  onUserChanged: (user: User) => void
+}
+
+/** The pages of a signed-in account, inside the shell. */
+function Workspace({
+  user,
+  hash,
+  signOutFailed,
+  onSignOut,
+  onUserChanged,
+}: WorkspaceProps) {
+  const { projects, load, favoriteFailed, retry, add, toggleFavorite } =
+    useProjects()
+
+  let page: Page = 'tasks'
+  if (hash === '#users' && user.role === 'admin') {
+    page = 'users'
+  } else if (hash === '#profile') {
+    page = 'profile'
+  } else if (hash === '#projects') {
+    page = 'projects'
+  } else if (hash.startsWith(PROJECT_HASH)) {
+    page = 'project'
+  }
+  const openProjectId =
+    page === 'project' ? hash.slice(PROJECT_HASH.length) : undefined
+  const showsProjects =
+    page === 'tasks' || page === 'projects' || page === 'project'
+
+  return (
+    <AppShell
+      user={user}
+      page={page}
+      openProjectId={openProjectId}
+      favorites={projects.filter((project) => project.favorite)}
+      signOutFailed={signOutFailed}
+      onSignOut={onSignOut}
+    >
+      {favoriteFailed && (
+        <div className="alert alert-danger" role="alert">
+          <span className="alert-title">Could not change the favorite</span>
+          <span>It is as it was before. Try again.</span>
+        </div>
+      )}
+
+      {showsProjects && load === 'loading' && (
+        <main className="page" role="status">
+          <span className="muted">Loading your projects…</span>
+        </main>
+      )}
+      {showsProjects && load === 'failed' && (
+        <main className="page">
+          <div className="alert alert-danger" role="alert">
+            <span className="alert-title">Could not load the projects</span>
+            <span>The server did not answer. Your work is still saved.</span>
+            <button
+              type="button"
+              className="btn btn-secondary auth-retry"
+              onClick={retry}
+            >
+              Try again
+            </button>
+          </div>
+        </main>
+      )}
+
+      {load === 'ready' && page === 'tasks' && (
+        <TasksPage projects={projects} />
+      )}
+      {load === 'ready' && page === 'projects' && (
+        <ProjectsPage
+          projects={projects}
+          onCreated={add}
+          onToggleFavorite={toggleFavorite}
+        />
+      )}
+      {load === 'ready' && page === 'project' && (
+        <ProjectPage
+          project={projects.find((project) => project.id === openProjectId)}
+          projects={projects}
+          onToggleFavorite={toggleFavorite}
+        />
+      )}
+      {page === 'users' && <UsersPage currentUser={user} />}
+      {page === 'profile' && (
+        <ProfilePage user={user} onChanged={onUserChanged} />
+      )}
+    </AppShell>
+  )
 }
 
 // undefined: not known yet. null: nobody is signed in.
@@ -107,24 +208,16 @@ function SignedInApp() {
     )
   }
 
-  let page: Page = 'tasks'
-  if (hash === '#users' && user.role === 'admin') {
-    page = 'users'
-  } else if (hash === '#profile') {
-    page = 'profile'
-  }
-
   return (
-    <AppShell
+    <Workspace
+      // Another account starts with its own projects and favorites.
+      key={user.id}
       user={user}
-      page={page}
+      hash={hash}
       signOutFailed={signOutFailed}
       onSignOut={handleSignOut}
-    >
-      {page === 'tasks' && <TasksPage />}
-      {page === 'users' && <UsersPage currentUser={user} />}
-      {page === 'profile' && <ProfilePage user={user} onChanged={setUser} />}
-    </AppShell>
+      onUserChanged={setUser}
+    />
   )
 }
 

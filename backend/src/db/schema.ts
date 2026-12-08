@@ -6,12 +6,18 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
 export const TITLE_MAX_LENGTH = 200
 export const DESCRIPTION_MAX_LENGTH = 5000
+export const PROJECT_NAME_MAX_LENGTH = 100
+export const PROJECT_KEY_MAX_LENGTH = 5
+// Uppercase letters and digits only.
+export const PROJECT_KEY_PATTERN = '^[A-Z0-9]+$'
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 50
 export const ROLES = ['admin', 'user'] as const
@@ -112,14 +118,64 @@ export const sessions = pgTable(
   (table) => [index('sessions_user_id').on(table.userId)],
 )
 
+export const projects = pgTable(
+  'projects',
+  {
+    ...baseColumns,
+    // Short code that stands for the project, such as WEB.
+    key: text().notNull().unique('projects_key_unique'),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+  },
+  (table) => [
+    // Names that differ only in upper and lower case count as the same.
+    uniqueIndex('projects_name_unique').on(sql`lower(${table.name})`),
+    // The API validates the same limits; these hold for every other writer.
+    check(
+      'projects_key_format',
+      sql`${table.key} ~ ${sql.raw(`'${PROJECT_KEY_PATTERN}'`)} and char_length(${table.key}) <= ${sql.raw(String(PROJECT_KEY_MAX_LENGTH))}`,
+    ),
+    check(
+      'projects_name_length',
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(PROJECT_NAME_MAX_LENGTH))}`,
+    ),
+    check(
+      'projects_description_length',
+      sql`char_length(${table.description}) <= ${sql.raw(String(DESCRIPTION_MAX_LENGTH))}`,
+    ),
+  ],
+)
+
+// A row means that the user has marked the project as a favorite.
+export const projectFavorites = pgTable(
+  'project_favorites',
+  {
+    ...baseColumns,
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    // Also the index for "the favorites of this user".
+    unique('project_favorites_user_project').on(table.userId, table.projectId),
+  ],
+)
+
 export const tasks = pgTable(
   'tasks',
   {
     ...baseColumns,
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id),
     title: text().notNull(),
     description: text().notNull().default(''),
   },
   (table) => [
+    index('tasks_project_id').on(table.projectId),
     // The API validates the same limits; these hold for every other writer.
     check(
       'tasks_title_length',

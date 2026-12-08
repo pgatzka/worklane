@@ -1,16 +1,19 @@
-import { desc } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import { tasks } from '../db/schema.ts'
 
 export type Task = typeof tasks.$inferSelect
 
 export type NewTask = {
+  /** Must be the id of an existing project. */
+  projectId: string
   title: string
   description: string
 }
 
 export type TaskRepository = {
-  list(): Promise<Task[]>
+  /** Newest first. With projectId, only the tasks of that project. */
+  list(projectId?: string): Promise<Task[]>
   /** actorId is the user who creates the task. */
   create(task: NewTask, actorId: string): Promise<Task>
 }
@@ -19,10 +22,13 @@ export type TaskRepository = {
 // SQL text, so user input cannot change a statement.
 export function createTaskRepository(db: Database): TaskRepository {
   return {
-    list() {
+    list(projectId) {
       return db
         .select()
         .from(tasks)
+        .where(
+          projectId === undefined ? undefined : eq(tasks.projectId, projectId),
+        )
         .orderBy(desc(tasks.createdAt), desc(tasks.id))
     },
 

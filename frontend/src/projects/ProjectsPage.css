@@ -1,0 +1,162 @@
+/* The list of projects and the page of one project. Reusable styles live
+   in src/theme, the page frame in src/layout. */
+
+.projects-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.projects-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.projects-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projects-list.card {
+  padding: 0;
+}
+
+.projects-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--border-muted);
+  transition: background-color var(--transition);
+}
+
+.projects-item:hover {
+  background: var(--bg-hover);
+}
+
+.projects-item:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.projects-item:last-child {
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.projects-item:only-child {
+  border-radius: var(--radius-lg);
+}
+
+.projects-item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  /* Lines the name up with the star, which is as tall as a control. */
+  padding-top: calc((var(--control-height) - 1lh) / 2);
+  /* A name or description without spaces must not widen the page. */
+  overflow-wrap: anywhere;
+}
+
+.projects-item-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
+/* A key is at most five characters, so its input is short. */
+.projects-key-input {
+  max-width: 8rem;
+}
+
+/* The key of a project beside its name. */
+.project-key {
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  line-height: 1.375rem;
+}
+
+.projects-item-name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.projects-item-name a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.projects-item-description {
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+/* The star that marks a favorite: an outline, filled when it is on. */
+
+.favorite-button svg {
+  width: 1rem;
+  height: 1rem;
+  transition: fill var(--transition);
+}
+
+.favorite-button[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.favorite-button[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* The page of one project. */
+
+.project-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.project-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.project-back:hover {
+  color: var(--text);
+}
+
+.project-back svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.project-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.project-title h1 {
+  min-width: 0;
+}
+
+.project-description {
+  max-width: 44rem;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
