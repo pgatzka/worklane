@@ -57,6 +57,15 @@ class SecurityTest extends IntegrationTest {
     }
 
     @Test
+    void aSignInThatAnotherTabHasOvertakenStartsAgain() {
+        assertThat(mvc.get().uri("/login/oauth2/code/keycloak?code=1&state=unknown").with(request -> {
+            request.setRequestedSessionIdValid(true);
+            return request;
+        }))
+                .hasRedirectedUrl("/");
+    }
+
+    @Test
     void aWriteNeedsTheCsrfTokenOfTheCookie() {
         assertThat(mvc.put().uri("/api/me").with(as(ANNA))).hasStatus(403);
         assertThat(mvc.post().uri("/sign-out")).hasRedirectedUrl("/");

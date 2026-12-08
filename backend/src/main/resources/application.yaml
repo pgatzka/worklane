@@ -8,6 +8,9 @@ spring:
       enabled: false
   jackson:
     default-property-inclusion: non_null
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
   flyway:
     schemas: worklane
 server:

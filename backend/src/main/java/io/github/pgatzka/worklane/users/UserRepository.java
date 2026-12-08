@@ -1,5 +1,7 @@
 package io.github.pgatzka.worklane.users;
 
+import io.github.pgatzka.worklane.jooq.enums.AvatarIcon;
+import io.github.pgatzka.worklane.jooq.enums.Color;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
 import org.jooq.Records;
@@ -35,6 +37,15 @@ class UserRepository {
                 .set(USERS.USERNAME, username)
                 .set(USERS.ACTIVE, active)
                 .set(USERS.UPDATED_BY, actorId)
+                .execute();
+    }
+
+    void changeAvatar(long id, AvatarIcon icon, Color color, Long actorId) {
+        dsl.update(USERS)
+                .set(USERS.AVATAR_ICON, icon)
+                .set(USERS.AVATAR_COLOR, color)
+                .set(USERS.UPDATED_BY, actorId)
+                .where(USERS.ID.eq(id))
                 .execute();
     }
 

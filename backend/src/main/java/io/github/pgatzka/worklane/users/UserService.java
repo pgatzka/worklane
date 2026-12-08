@@ -1,5 +1,7 @@
 package io.github.pgatzka.worklane.users;
 
+import io.github.pgatzka.worklane.jooq.enums.AvatarIcon;
+import io.github.pgatzka.worklane.jooq.enums.Color;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +23,12 @@ public class UserService {
 
     public Optional<User> findActive(UUID keycloakId) {
         return users.findActive(keycloakId);
+    }
+
+    @Transactional
+    public User changeAvatar(User user, AvatarIcon icon, Color color) {
+        users.changeAvatar(user.id(), icon, color, user.id());
+        return new User(user.id(), user.key(), user.username(), icon, color);
     }
 
 }

@@ -3,29 +3,64 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Sign-in failed – worklane</title>
+    <!-- Works without the frontend, so it repeats a few of its tokens. -->
     <style>
       body {
         display: grid;
         place-content: center;
+        justify-items: center;
         min-height: 100vh;
         margin: 0;
         padding: 1rem;
         box-sizing: border-box;
-        font-family: system-ui, sans-serif;
+        background: light-dark(oklch(0.945 0.006 260), oklch(0.16 0.012 260));
+        color: light-dark(oklch(0.22 0.015 260), oklch(0.95 0.005 260));
+        font:
+          0.875rem/1.5 system-ui,
+          sans-serif;
         text-align: center;
       }
+      :root {
+        color-scheme: dark;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      p {
+        max-width: 26rem;
+      }
+      a {
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        background: light-dark(oklch(0.5 0.18 255), oklch(0.7 0.15 255));
+        color: light-dark(white, oklch(0.16 0.03 260));
+        font-weight: 500;
+        text-decoration: none;
+      }
     </style>
+    <script>
+      let theme = null
+      try {
+        theme = localStorage.getItem('worklane-theme')
+      } catch {
+        // Storage is blocked; use the theme of the system.
+      }
+      document.documentElement.dataset.theme =
+        theme ??
+        (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    </script>
   </head>
   <body>
     <main>
       <h1>Sign-in failed</h1>
       <p>
-        You could not be signed in. This can happen when the sign-in page was
-        open for a long time.
+        You could not be signed in. If it fails again, check that your browser
+        allows cookies for this site, or ask an admin for help.
       </p>
-      <p><a href="/">Try again</a></p>
+      <a href="/">Try again</a>
     </main>
   </body>
 </html>

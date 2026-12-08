@@ -4,9 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextRepository;
 
 import java.io.IOException;
 
@@ -19,15 +18,22 @@ class SignInFailureHandler implements AuthenticationFailureHandler {
 
     static final String PAGE = "/sign-in-failed.html";
 
-    private final SecurityContextRepository sessions = new HttpSessionSecurityContextRepository();
-
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
                                         AuthenticationException exception) throws IOException {
         log.warn("A sign-in failed", exception);
-        // Another tab has finished the sign-in in the meantime.
-        boolean signedIn = sessions.containsContext(request);
-        response.sendRedirect(signedIn ? "/" : PAGE);
+        response.sendRedirect(overtakenByAnotherTab(request, exception) ? "/" : PAGE);
+    }
+
+    /**
+     * The session remembers one sign-in at a time, so one that was started
+     * later in another tab replaces it. Starting over succeeds then. Without
+     * a session the browser refuses cookies, and it would fail again.
+     */
+    private static boolean overtakenByAnotherTab(HttpServletRequest request, AuthenticationException exception) {
+        return request.isRequestedSessionIdValid()
+                && exception instanceof OAuth2AuthenticationException oauth2
+                && oauth2.getError().getErrorCode().equals("authorization_request_not_found");
     }
 
 }

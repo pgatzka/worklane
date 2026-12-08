@@ -1,15 +1,19 @@
 package io.github.pgatzka.worklane;
 
+import jakarta.servlet.http.Cookie;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.util.UUID;
 
@@ -50,6 +54,18 @@ public abstract class IntegrationTest {
         return oidcLogin()
                 .idToken(token -> token.subject(keycloakId.toString()))
                 .authorities(AuthorityUtils.createAuthorityList(roles));
+    }
+
+    /** Sends a write to the API as Anna; {@code body} can be {@code null}. */
+    protected MvcTestResult send(HttpMethod method, String uri, String body, Object... variables) {
+        return sendAs(ANNA, method, uri, body, variables);
+    }
+
+    protected MvcTestResult sendAs(UUID keycloakId, HttpMethod method, String uri, String body, Object... variables) {
+        var request = mvc.method(method).uri(uri, variables).with(as(keycloakId))
+                .cookie(new Cookie("XSRF-TOKEN", "t")).header("X-XSRF-TOKEN", "t");
+        return body == null ? request.exchange()
+                : request.contentType(MediaType.APPLICATION_JSON).content(body).exchange();
     }
 
 }
