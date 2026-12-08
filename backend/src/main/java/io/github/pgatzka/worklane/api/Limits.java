@@ -16,6 +16,8 @@ public class Limits {
 
     public static final int TASK_STATE_NAME = 50;
 
+    public static final int TASK_TYPE_NAME = 50;
+
     public static final int DESCRIPTION = 5000;
 
     /** For what a task state, a task type or a transition is for. */

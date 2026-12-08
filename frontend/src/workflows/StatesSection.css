@@ -1,0 +1,6 @@
+/* The whole row ticks the state. */
+.workflow-state {
+  flex: 1;
+  gap: var(--space-3);
+  min-width: 0;
+}

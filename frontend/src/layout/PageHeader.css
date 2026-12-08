@@ -1,26 +1,27 @@
-.project-header {
+.page-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.project-title {
+.page-header-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.project-title h1 {
+.page-header-title h1 {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.project-settings-link {
+/* An action goes to the other end. */
+.page-header-title > .btn:last-child {
   margin-left: auto;
 }
 
-.project-description {
+.page-header-description {
   max-width: 44rem;
   color: var(--text-muted);
   overflow-wrap: anywhere;

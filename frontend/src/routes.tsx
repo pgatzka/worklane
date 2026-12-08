@@ -27,6 +27,14 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, Component: ProjectPage },
               { path: 'settings', Component: ProjectSettingsPage },
+              {
+                path: 'settings/workflows/:typeKey',
+                // The diagram is large, and no other page needs it.
+                lazy: async () => ({
+                  Component: (await import('./workflows/WorkflowPage.tsx'))
+                    .default,
+                }),
+              },
               { path: '*', Component: NotFoundPage },
             ],
           },

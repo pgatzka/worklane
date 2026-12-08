@@ -18,6 +18,7 @@ async function open(answers: Record<string, unknown> = {}) {
   const calls = mockBackend({
     'GET /api/me': anna,
     'GET /api/projects': [website],
+    'GET /api/task-types': [],
     'GET /api/task-states': [openState, inProgress, done],
     ...answers,
   })
@@ -182,6 +183,7 @@ test('offers a retry when the server does not answer', async () => {
   const answers: Record<string, unknown> = {
     'GET /api/me': anna,
     'GET /api/projects': [website],
+    'GET /api/task-types': [],
     'GET /api/task-states': noAnswer,
   }
   mockBackend(answers)

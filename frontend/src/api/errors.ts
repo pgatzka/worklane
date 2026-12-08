@@ -31,6 +31,19 @@ const texts: Record<ErrorCode, string> = {
     'A project needs at least one open state. Add another open state first.',
   last_done:
     'A project needs at least one done state. Add another done state first.',
+  last_type: 'A project needs at least one task type. Add another type first.',
+  is_start:
+    'New tasks of a task type start in this state. Give the workflow of that type another start state first.',
+  needed_by_workflow:
+    'The workflow of a task type needs this state, because its tasks could not get to a done state without it. Change that workflow first.',
+  unknown_state:
+    'One of the states no longer exists. Reload the page and try again.',
+  invalid_start: 'New tasks have to start in an open state of the workflow.',
+  no_done: 'A workflow needs a done state, so that a task can be finished.',
+  unreachable_done:
+    'The moves have to lead from the start state to a done state.',
+  invalid_transition:
+    'A move has to join two different states of the workflow. Reload the page and try again.',
   error: 'Something went wrong on the server. Try again later.',
 }
 

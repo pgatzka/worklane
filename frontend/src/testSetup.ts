@@ -11,6 +11,12 @@ window.matchMedia = (query) =>
     removeEventListener: () => {},
   }) as unknown as MediaQueryList
 window.scrollTo = () => {}
+// React Flow watches the size of its box, which jsdom does not have.
+window.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
 // Nor can it open a dialog.
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true

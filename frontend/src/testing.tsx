@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { vi } from 'vitest'
-import type { ErrorCode, Me, Project, TaskState } from './api/types.ts'
+import type {
+  ErrorCode,
+  Me,
+  Project,
+  TaskState,
+  TaskType,
+} from './api/types.ts'
 import App from './App.tsx'
 import { createQueryClient } from './queryClient.ts'
 import { routes as appRoutes } from './routes.tsx'
@@ -55,6 +61,30 @@ export const done: TaskState = {
   description: '',
   type: 'done',
   taskCount: 0,
+}
+
+export const task: TaskType = {
+  key: 'key-task',
+  name: 'Task',
+  description: '',
+  color: 'blue',
+  icon: 'square_check',
+  taskCount: 0,
+  workflow: {
+    start: 'key-open',
+    states: ['key-open', 'key-done'],
+    transitions: [{ from: 'key-open', to: 'key-done', description: 'Tested' }],
+  },
+}
+
+export const bug: TaskType = {
+  ...task,
+  key: 'key-bug',
+  name: 'Bug',
+  description: 'Something is broken',
+  color: 'red',
+  icon: 'bug',
+  taskCount: 2,
 }
 
 export type Call = { route: string; url: string; body: unknown }

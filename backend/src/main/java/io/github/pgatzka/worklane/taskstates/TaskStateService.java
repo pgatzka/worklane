@@ -5,6 +5,7 @@ import io.github.pgatzka.worklane.api.Refusal;
 import io.github.pgatzka.worklane.jooq.enums.TaskStateType;
 import io.github.pgatzka.worklane.jooq.tables.records.TaskStatesRecord;
 import io.github.pgatzka.worklane.projects.ProjectLock;
+import io.github.pgatzka.worklane.workflows.WorkflowService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -22,6 +23,8 @@ import java.util.UUID;
 public class TaskStateService {
 
     private final TaskStateRepository states;
+
+    private final WorkflowService workflows;
 
     private final ProjectLock lock;
 
@@ -47,7 +50,7 @@ public class TaskStateService {
     TaskState change(UUID key, ChangeTaskStateRequest change, long userId) {
         TaskStatesRecord state = lockProjectOf(key);
         if (change.type() != null && change.type() != state.getType()) {
-            checkCanLose(state);
+            checkCanChange(state, change.type());
         }
         states.update(state.getId(), change, userId);
         return states.get(state.getId());
@@ -56,7 +59,7 @@ public class TaskStateService {
     @Transactional
     void delete(UUID key) {
         TaskStatesRecord state = lockProjectOf(key);
-        checkCanLose(state);
+        checkCanChange(state, null);
         states.delete(state.getId());
     }
 
@@ -70,11 +73,16 @@ public class TaskStateService {
         return states.find(key).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 
-    /** Refuses when the project cannot do without the state, or without the type it has. */
-    private void checkCanLose(TaskStatesRecord state) {
+    /**
+     * Refuses when the project or a workflow needs the state as it is.
+     *
+     * @param type the new type, or {@code null} when the state is deleted
+     */
+    private void checkCanChange(TaskStatesRecord state, TaskStateType type) {
         if (state.getType() != TaskStateType.in_progress && states.count(state.getProjectId(), state.getType()) == 1) {
             throw new Refusal(state.getType() == TaskStateType.open ? ErrorCode.LAST_OPEN : ErrorCode.LAST_DONE);
         }
+        workflows.checkCanChange(state.getProjectId(), state.getId(), type);
     }
 
 }

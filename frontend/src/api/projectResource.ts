@@ -5,26 +5,27 @@ import { path, request } from './http.ts'
 export const projectQueryKey = (projectKey: string) => ['project', projectKey]
 
 /**
- * The hooks for something that a project has a list of. A change loads
- * everything about the project again, because its parts depend on each
- * other; a change is pending until that is done.
+ * Changes something in a project. Everything about the project is loaded
+ * again afterwards, because its parts depend on each other; the change is
+ * pending until that is done.
  */
-export function projectResource<Entry, Input extends object>(name: string) {
-  function useChange<Variables>(
-    projectKey: string,
-    send: (variables: Variables) => Promise<unknown>,
-  ) {
-    const queryClient = useQueryClient()
-    const reload = () =>
-      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) })
-    return useMutation({
-      mutationFn: send,
-      onSuccess: reload,
-      // A refusal can mean that someone else has changed the project.
-      onError: () => void reload(),
-    })
-  }
+export function useProjectChange<Variables, Answer = unknown>(
+  projectKey: string,
+  send: (variables: Variables) => Promise<Answer>,
+) {
+  const queryClient = useQueryClient()
+  const reload = () =>
+    queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) })
+  return useMutation({
+    mutationFn: send,
+    onSuccess: reload,
+    // A refusal can mean that someone else has changed the project.
+    onError: () => void reload(),
+  })
+}
 
+/** The hooks for something that a project has a list of. */
+export function projectResource<Entry, Input extends object>(name: string) {
   return {
     useList: (projectKey: string) =>
       useQuery({
@@ -37,7 +38,7 @@ export function projectResource<Entry, Input extends object>(name: string) {
 
     /** Changes the entry with the key, or creates one without a key. */
     useSave: (projectKey: string, key?: string) =>
-      useChange(projectKey, (input: Input) =>
+      useProjectChange(projectKey, (input: Input) =>
         key === undefined
           ? request(`/api/${name}`, {
               method: 'POST',
@@ -50,7 +51,7 @@ export function projectResource<Entry, Input extends object>(name: string) {
       ),
 
     useDelete: (projectKey: string) =>
-      useChange(projectKey, (key: string) =>
+      useProjectChange(projectKey, (key: string) =>
         request(`/api/${name}${path`/${key}`}`, { method: 'DELETE' }),
       ),
   }
