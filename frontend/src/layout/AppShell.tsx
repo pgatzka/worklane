@@ -1,9 +1,11 @@
+import { ListTodo, LogOut, SquareKanban, Users } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { User } from '../auth/api.ts'
-import ThemeToggle from '../theme/ThemeToggle.tsx'
+import Avatar from '../profile/Avatar.tsx'
 import './AppShell.css'
 
-export type Page = 'tasks' | 'users' | 'password'
+export type Page = 'tasks' | 'users' | 'profile'
 
 type Props = {
   user: User
@@ -16,7 +18,7 @@ type Props = {
 const pageHref: Record<Page, string> = {
   tasks: '#',
   users: '#users',
-  password: '#password',
+  profile: '#profile',
 }
 
 export default function AppShell({
@@ -26,12 +28,14 @@ export default function AppShell({
   onSignOut,
   children,
 }: Props) {
-  function link(target: Page, label: string) {
+  function navLink(target: Page, label: string, Icon: LucideIcon) {
     return (
       <a
+        className="sidebar-link"
         href={pageHref[target]}
         aria-current={page === target ? 'page' : undefined}
       >
+        <Icon aria-hidden="true" />
         {label}
       </a>
     )
@@ -39,36 +43,51 @@ export default function AppShell({
 
   return (
     <div className="shell">
-      <header className="shell-header">
-        <div className="shell-group">
-          <span className="shell-brand mono">worklane</span>
-          <nav className="shell-nav" aria-label="Main">
-            {link('tasks', 'Tasks')}
-            {user.role === 'admin' && link('users', 'Users')}
-          </nav>
-        </div>
-        <div className="shell-group">
-          <ThemeToggle />
-          <span className="shell-user muted" title="Signed in as">
-            {user.username}
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <span className="sidebar-logo">
+            <SquareKanban aria-hidden="true" />
           </span>
-          <nav className="shell-nav" aria-label="Account">
-            {link('password', 'Password')}
-          </nav>
-          <button type="button" className="btn btn-ghost" onClick={onSignOut}>
-            Sign out
+          <span className="mono">worklane</span>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Main">
+          {navLink('tasks', 'Tasks', ListTodo)}
+          {user.role === 'admin' && navLink('users', 'Users', Users)}
+        </nav>
+
+        <div className="sidebar-account">
+          <a
+            className="sidebar-link sidebar-user"
+            href={pageHref.profile}
+            aria-current={page === 'profile' ? 'page' : undefined}
+            title="Your profile"
+          >
+            <Avatar icon={user.avatarIcon} color={user.avatarColor} />
+            <span className="sidebar-username">{user.username}</span>
+          </a>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={onSignOut}
+          >
+            <LogOut aria-hidden="true" />
           </button>
         </div>
-      </header>
+      </aside>
 
-      {signOutFailed && (
-        <div className="alert alert-danger" role="alert">
-          <span className="alert-title">Could not sign out</span>
-          <span>You are still signed in on this device. Try again.</span>
-        </div>
-      )}
+      <div className="shell-content">
+        {signOutFailed && (
+          <div className="alert alert-danger" role="alert">
+            <span className="alert-title">Could not sign out</span>
+            <span>You are still signed in on this device. Try again.</span>
+          </div>
+        )}
 
-      {children}
+        {children}
+      </div>
     </div>
   )
 }

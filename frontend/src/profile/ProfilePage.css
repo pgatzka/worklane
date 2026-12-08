@@ -1,0 +1,116 @@
+/* Layout of the profile page only. Reusable styles live in src/theme, the
+   page frame in src/layout. */
+
+.avatar-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.avatar-picker-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.avatar-picker-name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.avatar-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.avatar-options legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.avatar-option-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The radio button covers its option invisibly, so the option is clicked
+   and focused like any radio button. */
+.avatar-option,
+.avatar-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    box-shadow var(--transition),
+    color var(--transition);
+}
+
+.avatar-option input,
+.avatar-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.avatar-option:has(input:focus-visible),
+.avatar-swatch:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.avatar-option {
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+
+.avatar-option svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.avatar-option:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.avatar-option:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in oklch, var(--primary) 14%, transparent);
+  color: var(--text);
+}
+
+.avatar-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+}
+
+/* A ring in the color of the card separates the swatch from its outline. */
+.avatar-swatch:hover {
+  box-shadow:
+    0 0 0 2px var(--bg-light),
+    0 0 0 4px var(--border);
+}
+
+.avatar-swatch:has(input:checked) {
+  box-shadow:
+    0 0 0 2px var(--bg-light),
+    0 0 0 4px var(--primary);
+}

@@ -1,47 +1,75 @@
-/* Frame around every page of a signed-in account. */
+/* Frame around every page of a signed-in account: the sidebar on the
+   left, the page beside it. */
 
 .shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.shell-content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-12))
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-8) clamp(var(--space-4), 4vw, var(--space-12))
     var(--space-12);
 }
 
-.shell-header {
+/* Sidebar: brand, navigation, and the account at the bottom. */
+
+.sidebar {
+  position: sticky;
+  top: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-6);
+  height: 100dvh;
+  padding: var(--space-4) var(--space-3);
+  border-right: 1px solid var(--border-muted);
+  background: var(--bg);
+}
+
+.sidebar svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.sidebar-brand {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border-muted);
+  gap: var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
 }
 
-.shell-group {
-  display: flex;
-  flex-wrap: wrap;
+.sidebar-logo {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-s);
 }
 
-.shell-brand {
-  color: var(--primary);
-  font-weight: var(--weight-medium);
-}
-
-.shell-nav {
+.sidebar-nav {
   display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-1);
 }
 
-.shell-nav a {
-  display: inline-flex;
+.sidebar-link {
+  display: flex;
   align-items: center;
+  gap: var(--space-3);
   height: var(--control-height);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   border-radius: var(--radius);
   color: var(--text-muted);
   font-weight: var(--weight-medium);
@@ -52,23 +80,77 @@
     color var(--transition);
 }
 
-.shell-nav a:hover {
+.sidebar-link:hover {
   background: var(--bg-hover);
   color: var(--text);
 }
 
-.shell-nav a[aria-current='page'] {
+.sidebar-link[aria-current='page'] {
   background: var(--bg-light);
   color: var(--text);
   box-shadow: var(--shadow-s);
 }
 
-.shell-user {
-  max-width: 12rem;
-  /* A long username is cut off instead of breaking the header. */
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-muted);
+}
+
+.sidebar-user {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-2);
+  /* Room for the avatar, which is taller than a nav icon. */
+  height: calc(var(--control-height) + var(--space-1));
+  padding: 0 var(--space-1);
+  color: var(--text);
+}
+
+.sidebar-username {
+  /* A long username is cut off instead of widening the sidebar. */
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* Narrow screens: the sidebar becomes a bar above the page. */
+
+@media (max-width: 48rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    height: auto;
+    padding: var(--space-2) var(--space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--border-muted);
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+  }
+
+  .sidebar-account {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .sidebar-user {
+    flex: 0 1 auto;
+    max-width: 10rem;
+  }
+
+  .shell-content {
+    padding-top: var(--space-6);
+  }
 }
 
 /* A page inside the shell. */
@@ -79,9 +161,45 @@
   gap: var(--space-6);
 }
 
+/* A page with little content keeps a readable width and sits in the
+   middle of the space beside the sidebar. The automatic margins center
+   it both ways, and a page taller than the screen still starts at the
+   top. */
 .page-narrow {
   width: 100%;
   max-width: 26rem;
+  margin: auto;
+}
+
+/* A page with a list and the form that adds to it. The list fills the
+   width; the form keeps a readable width beside it and stays in view
+   while the list scrolls. On a narrow screen the form is above the list. */
+.page-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.page-split-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (min-width: 72rem) {
+  .page-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    align-items: start;
+    gap: var(--space-8);
+  }
+
+  .page-split-side {
+    position: sticky;
+    top: var(--space-8);
+    grid-row: 1;
+    grid-column: 2;
+  }
 }
 
 .page-section {

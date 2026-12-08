@@ -312,132 +312,140 @@ export default function UsersPage({ currentUser }: { currentUser: User }) {
     <main className="page">
       <h1>Users</h1>
 
-      <CreateUserForm onCreated={handleCreated} />
+      <div className="page-split">
+        <div className="page-split-side">
+          <CreateUserForm onCreated={handleCreated} />
 
-      {shown && (
-        <InitialPassword
-          // A new password gets a fresh "Copy" button.
-          key={shown.initialPassword}
-          created={shown}
-          reason={shown.reason}
-          onDismiss={() => setShown(null)}
-        />
-      )}
-
-      <section className="page-section" aria-labelledby="users-heading">
-        <div className="page-section-header">
-          <h2 id="users-heading">All accounts</h2>
-          {load === 'ready' && <span className="muted">{users.length}</span>}
+          {shown && (
+            <InitialPassword
+              // A new password gets a fresh "Copy" button.
+              key={shown.initialPassword}
+              created={shown}
+              reason={shown.reason}
+              onDismiss={() => setShown(null)}
+            />
+          )}
         </div>
 
-        {load === 'loading' && <UserTableSkeleton />}
-
-        {load === 'failed' && (
-          <div className="alert alert-danger" role="alert">
-            <span className="alert-title">Could not load the accounts</span>
-            <span>The server did not answer. No account was changed.</span>
-            <button
-              type="button"
-              className="btn btn-secondary users-alert-action"
-              onClick={retry}
-            >
-              Try again
-            </button>
+        <section className="page-section" aria-labelledby="users-heading">
+          <div className="page-section-header">
+            <h2 id="users-heading">All accounts</h2>
+            {load === 'ready' && <span className="muted">{users.length}</span>}
           </div>
-        )}
 
-        {actionFailed && (
-          <div className="alert alert-danger" role="alert">
-            <span className="alert-title">{actionFailed}</span>
-            <span>Check your connection and try again.</span>
-          </div>
-        )}
+          {load === 'loading' && <UserTableSkeleton />}
 
-        {load !== 'loading' && users.length > 0 && (
-          <div className="card users-table table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Username</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th className="num">Created</th>
-                  <th>
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((user) => (
-                  <tr key={user.id}>
-                    <td
-                      className={
-                        user.active ? 'users-name' : 'users-name muted'
-                      }
-                    >
-                      {user.username}
-                      {user.id === currentUser.id && (
-                        <span className="muted"> (you)</span>
-                      )}
-                    </td>
-                    <td>
-                      <span
+          {load === 'failed' && (
+            <div className="alert alert-danger" role="alert">
+              <span className="alert-title">Could not load the accounts</span>
+              <span>The server did not answer. No account was changed.</span>
+              <button
+                type="button"
+                className="btn btn-secondary users-alert-action"
+                onClick={retry}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {actionFailed && (
+            <div className="alert alert-danger" role="alert">
+              <span className="alert-title">{actionFailed}</span>
+              <span>Check your connection and try again.</span>
+            </div>
+          )}
+
+          {load !== 'loading' && users.length > 0 && (
+            <div className="card users-table table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th className="num">Created</th>
+                    <th>
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((user) => (
+                    <tr key={user.id}>
+                      <td
                         className={
-                          user.role === 'admin'
-                            ? 'badge badge-primary'
-                            : 'badge'
+                          user.active ? 'users-name' : 'users-name muted'
                         }
                       >
-                        {user.role === 'admin' ? 'Admin' : 'User'}
-                      </span>
-                    </td>
-                    <td>
-                      {!user.active ? (
-                        <span className="badge badge-danger">Deactivated</span>
-                      ) : user.mustChangePassword ? (
-                        <span className="badge badge-warning">
-                          Initial password
+                        {user.username}
+                        {user.id === currentUser.id && (
+                          <span className="muted"> (you)</span>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            user.role === 'admin'
+                              ? 'badge badge-primary'
+                              : 'badge'
+                          }
+                        >
+                          {user.role === 'admin' ? 'Admin' : 'User'}
                         </span>
-                      ) : (
-                        <span className="badge badge-success">Active</span>
-                      )}
-                    </td>
-                    <td className="num muted">
-                      {dateFormat.format(new Date(user.createdAt))}
-                    </td>
-                    <td className="users-actions">
-                      {/* Admins manage the other accounts here; their own
-                          password has the Password page. */}
-                      {user.id !== currentUser.id && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            disabled={pendingId === user.id}
-                            aria-label={`Reset password of ${user.username}`}
-                            onClick={() => handleReset(user)}
-                          >
-                            Reset password
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            disabled={pendingId === user.id}
-                            aria-label={`${user.active ? 'Deactivate' : 'Activate'} ${user.username}`}
-                            onClick={() => handleSetActive(user, !user.active)}
-                          >
-                            {user.active ? 'Deactivate' : 'Activate'}
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                      </td>
+                      <td>
+                        {!user.active ? (
+                          <span className="badge badge-danger">
+                            Deactivated
+                          </span>
+                        ) : user.mustChangePassword ? (
+                          <span className="badge badge-warning">
+                            Initial password
+                          </span>
+                        ) : (
+                          <span className="badge badge-success">Active</span>
+                        )}
+                      </td>
+                      <td className="num muted">
+                        {dateFormat.format(new Date(user.createdAt))}
+                      </td>
+                      <td className="users-actions">
+                        {/* Admins manage the other accounts here; their own
+                          password is changed on the Profile page. */}
+                        {user.id !== currentUser.id && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              disabled={pendingId === user.id}
+                              aria-label={`Reset password of ${user.username}`}
+                              onClick={() => handleReset(user)}
+                            >
+                              Reset password
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              disabled={pendingId === user.id}
+                              aria-label={`${user.active ? 'Deactivate' : 'Activate'} ${user.username}`}
+                              onClick={() =>
+                                handleSetActive(user, !user.active)
+                              }
+                            >
+                              {user.active ? 'Deactivate' : 'Activate'}
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

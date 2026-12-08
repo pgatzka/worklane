@@ -105,7 +105,7 @@ When the backend starts and the database has no account, it creates the
 account `admin` with the password from `ADMIN_PASSWORD`. Without that
 variable the backend does not start. Once an account exists the variable
 is ignored, so changing it does not change the password; use the
-Password page of the app for that.
+Profile page of the app for that.
 
 An admin creates further accounts on the Users page. The app generates
 an initial password and shows it once, for the admin to pass on. Whoever

@@ -7,6 +7,7 @@ import {
   PASSWORD_MIN_LENGTH,
 } from './api.ts'
 import type { User } from './api.ts'
+import './auth.css'
 
 type Field = 'current' | 'next' | 'repeat'
 

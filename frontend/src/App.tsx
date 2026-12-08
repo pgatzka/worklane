@@ -2,13 +2,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { onSignedOut } from './api/http.ts'
 import { getCurrentUser, signOut } from './auth/api.ts'
 import type { User } from './auth/api.ts'
+import InitialPasswordPage from './auth/InitialPasswordPage.tsx'
 import LoginPage from './auth/LoginPage.tsx'
-import {
-  ChangePasswordPage,
-  InitialPasswordPage,
-} from './auth/PasswordPages.tsx'
 import AppShell from './layout/AppShell.tsx'
 import type { Page } from './layout/AppShell.tsx'
+import ProfilePage from './profile/ProfilePage.tsx'
 import TasksPage from './tasks/TasksPage.tsx'
 import ThemePreview from './ThemePreview.tsx'
 import UsersPage from './users/UsersPage.tsx'
@@ -112,8 +110,8 @@ function SignedInApp() {
   let page: Page = 'tasks'
   if (hash === '#users' && user.role === 'admin') {
     page = 'users'
-  } else if (hash === '#password') {
-    page = 'password'
+  } else if (hash === '#profile') {
+    page = 'profile'
   }
 
   return (
@@ -125,7 +123,7 @@ function SignedInApp() {
     >
       {page === 'tasks' && <TasksPage />}
       {page === 'users' && <UsersPage currentUser={user} />}
-      {page === 'password' && <ChangePasswordPage onChanged={setUser} />}
+      {page === 'profile' && <ProfilePage user={user} onChanged={setUser} />}
     </AppShell>
   )
 }

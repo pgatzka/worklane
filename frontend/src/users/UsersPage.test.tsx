@@ -15,6 +15,8 @@ const admin: User = {
   mustChangePassword: false,
   active: true,
   createdAt: '2026-12-08T10:00:00.000Z',
+  avatarIcon: 'user',
+  avatarColor: 'blue',
 }
 const ada: User = {
   ...admin,

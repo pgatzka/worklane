@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { ApiError } from '../api/http.ts'
-import ThemeToggle from '../theme/ThemeToggle.tsx'
 import { PASSWORD_MAX_LENGTH, signIn } from './api.ts'
 import type { User } from './api.ts'
 import './auth.css'
@@ -112,7 +111,6 @@ export default function LoginPage({
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <ThemeToggle />
     </main>
   )
 }

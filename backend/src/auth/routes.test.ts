@@ -210,3 +210,46 @@ test.each([
   expect(response.statusCode).toBe(400)
   expect(api.users.stored[0].passwordHash).toBe(before)
 })
+
+test('gives a new account the default icon', async () => {
+  const api = buildTestApp()
+
+  const response = await me(api, await signedIn(api))
+
+  expect(response.json()).toMatchObject({
+    avatarIcon: 'user',
+    avatarColor: 'blue',
+  })
+})
+
+test('lets an account choose its icon and color', async () => {
+  const api = buildTestApp()
+  const headers = await signedIn(api)
+
+  const response = await api.app.inject({
+    method: 'POST',
+    url: '/api/auth/avatar',
+    headers,
+    payload: { avatarIcon: 'rocket', avatarColor: 'green' },
+  })
+
+  expect(response.statusCode).toBe(200)
+  const chosen = { avatarIcon: 'rocket', avatarColor: 'green' }
+  expect(response.json()).toMatchObject(chosen)
+  expect((await me(api, headers)).json()).toMatchObject(chosen)
+  expect(api.users.stored[0].updatedBy).toBe(api.users.stored[0].id)
+})
+
+test('rejects an icon that is not on the list', async () => {
+  const api = buildTestApp()
+
+  const response = await api.app.inject({
+    method: 'POST',
+    url: '/api/auth/avatar',
+    headers: await signedIn(api),
+    payload: { avatarIcon: 'skull', avatarColor: 'green' },
+  })
+
+  expect(response.statusCode).toBe(400)
+  expect(api.users.stored[0].avatarIcon).toBe('user')
+})

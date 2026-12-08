@@ -48,4 +48,5 @@ npm run build
 
 ## Conventions
 
+@.claude/conventions/page-layout.md
 @.claude/conventions/table-base-columns.md

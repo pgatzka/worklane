@@ -5,6 +5,7 @@ import { users } from '../db/schema.ts'
 
 export type User = typeof users.$inferSelect
 export type Role = User['role']
+export type Avatar = Pick<User, 'avatarIcon' | 'avatarColor'>
 
 export type NewUser = Pick<
   User,
@@ -35,6 +36,12 @@ export type UserRepository = {
   setActive(
     id: string,
     active: boolean,
+    actorId: string,
+  ): Promise<User | undefined>
+  /** Returns undefined when there is no such account. */
+  setAvatar(
+    id: string,
+    avatar: Avatar,
     actorId: string,
   ): Promise<User | undefined>
 }
@@ -104,6 +111,10 @@ export function createUserRepository(db: Database): UserRepository {
 
     setActive(id, active, actorId) {
       return update(id, { active }, actorId)
+    },
+
+    setAvatar(id, { avatarIcon, avatarColor }, actorId) {
+      return update(id, { avatarIcon, avatarColor }, actorId)
     },
   }
 }

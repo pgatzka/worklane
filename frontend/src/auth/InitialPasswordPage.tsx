@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { User } from './api.ts'
 import ChangePasswordForm from './ChangePasswordForm.tsx'
 import './auth.css'
@@ -8,7 +7,7 @@ type Props = {
 }
 
 /** Full page: the account cannot do anything else until this is done. */
-export function InitialPasswordPage({
+export default function InitialPasswordPage({
   user,
   onChanged,
   onSignOut,
@@ -35,31 +34,6 @@ export function InitialPasswordPage({
               Sign out
             </button>
           }
-        />
-      </section>
-    </main>
-  )
-}
-
-/** Inside the app, for an account that wants a new password. */
-export function ChangePasswordPage({ onChanged }: Props) {
-  const [changed, setChanged] = useState(false)
-
-  return (
-    <main className="page page-narrow">
-      <h1>Change password</h1>
-      {changed && (
-        <div className="alert alert-success" role="status">
-          <span className="alert-title">Password changed</span>
-          <span>Your other devices were signed out.</span>
-        </div>
-      )}
-      <section className="card card-raised">
-        <ChangePasswordForm
-          onChanged={(user) => {
-            setChanged(true)
-            onChanged(user)
-          }}
         />
       </section>
     </main>

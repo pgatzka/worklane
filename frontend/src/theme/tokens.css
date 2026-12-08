@@ -68,6 +68,16 @@
   --danger-hover: oklch(0.77 0.16 25);
   --on-danger: oklch(0.16 0.03 25);
 
+  /* Avatars: what an account picks as its color, the same in both
+     themes. --on-avatar is the icon on any of them. */
+  --avatar-blue: oklch(0.74 0.12 255);
+  --avatar-teal: oklch(0.76 0.1 195);
+  --avatar-green: oklch(0.76 0.13 150);
+  --avatar-amber: oklch(0.8 0.13 80);
+  --avatar-red: oklch(0.72 0.14 25);
+  --avatar-purple: oklch(0.72 0.13 305);
+  --on-avatar: oklch(0.2 0.03 260);
+
   /* Depth */
   --shadow-s:
     inset 0 1px 0 var(--highlight), 0 1px 2px oklch(0 0 0 / 0.4),

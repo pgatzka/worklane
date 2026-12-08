@@ -295,6 +295,56 @@ textarea.input {
   font-weight: var(--weight-bold);
 }
 
+/* The icon an account chose, on the color it chose. */
+
+.avatar-icon {
+  color: var(--on-avatar);
+}
+
+.avatar-md {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.avatar-md svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.avatar-lg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.avatar-lg svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+[data-color='blue'] {
+  background: var(--avatar-blue);
+}
+
+[data-color='teal'] {
+  background: var(--avatar-teal);
+}
+
+[data-color='green'] {
+  background: var(--avatar-green);
+}
+
+[data-color='amber'] {
+  background: var(--avatar-amber);
+}
+
+[data-color='red'] {
+  background: var(--avatar-red);
+}
+
+[data-color='purple'] {
+  background: var(--avatar-purple);
+}
+
 /* Table */
 
 .table-wrap {

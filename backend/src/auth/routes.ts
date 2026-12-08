@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import cookie from '@fastify/cookie'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { ROLES } from '../db/schema.ts'
-import type { User, UserRepository } from '../users/repository.ts'
+import { AVATAR_COLORS, AVATAR_ICONS, ROLES } from '../db/schema.ts'
+import type { Avatar, User, UserRepository } from '../users/repository.ts'
 import {
   hashPassword,
   PASSWORD_MAX_LENGTH,
@@ -63,6 +63,8 @@ export const userSchema = {
     'role',
     'mustChangePassword',
     'active',
+    'avatarIcon',
+    'avatarColor',
     'createdAt',
   ],
   properties: {
@@ -71,6 +73,8 @@ export const userSchema = {
     role: { type: 'string', enum: ROLES },
     mustChangePassword: { type: 'boolean' },
     active: { type: 'boolean' },
+    avatarIcon: { type: 'string', enum: AVATAR_ICONS },
+    avatarColor: { type: 'string', enum: AVATAR_COLORS },
     createdAt: { type: 'string', format: 'date-time' },
   },
 } as const
@@ -96,6 +100,16 @@ const changePasswordSchema = {
       minLength: PASSWORD_MIN_LENGTH,
       maxLength: PASSWORD_MAX_LENGTH,
     },
+  },
+} as const
+
+const avatarSchema = {
+  type: 'object',
+  required: ['avatarIcon', 'avatarColor'],
+  additionalProperties: false,
+  properties: {
+    avatarIcon: { type: 'string', enum: AVATAR_ICONS },
+    avatarColor: { type: 'string', enum: AVATAR_COLORS },
   },
 } as const
 
@@ -246,6 +260,16 @@ export function registerAuth(
       // Whoever else knew the old password is signed out.
       await sessions.deleteOthersOfUser(user.id, request.sessionTokenHash!)
       return updated
+    },
+  )
+
+  // The icon an account shows for itself.
+  app.post<{ Body: Avatar }>(
+    '/api/auth/avatar',
+    { schema: { body: avatarSchema, response: { 200: userSchema } } },
+    (request) => {
+      const user = currentUser(request)
+      return users.setAvatar(user.id, request.body, user.id)
     },
   )
 }

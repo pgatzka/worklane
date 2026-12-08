@@ -1,4 +1,5 @@
 import { ApiError, request } from '../api/http.ts'
+import type { AvatarChoice } from '../profile/avatar.ts'
 
 export type Role = 'admin' | 'user'
 
@@ -10,7 +11,7 @@ export type User = {
   /** false: the account cannot sign in. */
   active: boolean
   createdAt: string
-}
+} & AvatarChoice
 
 // The backend enforces the same limits.
 export const PASSWORD_MIN_LENGTH = 8
@@ -47,4 +48,8 @@ export function changePassword(
     method: 'POST',
     body: { currentPassword, newPassword },
   })
+}
+
+export function changeAvatar(avatar: AvatarChoice): Promise<User> {
+  return request('/api/auth/avatar', { method: 'POST', body: avatar })
 }

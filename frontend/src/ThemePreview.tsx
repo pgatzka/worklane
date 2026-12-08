@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import './ThemePreview.css'
-import ThemeToggle from './theme/ThemeToggle.tsx'
 
 type Status = 'todo' | 'progress' | 'review' | 'done'
 type Priority = 'urgent' | 'high' | 'medium' | 'low'
@@ -299,7 +298,6 @@ function ThemePreview() {
             task tracker.
           </p>
         </div>
-        <ThemeToggle />
       </header>
 
       <Section

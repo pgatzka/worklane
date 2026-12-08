@@ -142,54 +142,62 @@ export default function TasksPage() {
     <main className="page">
       <h1>Tasks</h1>
 
-      <CreateTaskForm
-        onCreated={(task) => setTasks((current) => [task, ...current])}
-      />
-
-      <section className="page-section" aria-labelledby="tasks-heading">
-        <div className="page-section-header">
-          <h2 id="tasks-heading">All tasks</h2>
-          {load === 'ready' && tasks.length > 0 && (
-            <span className="muted">{tasks.length}</span>
-          )}
+      <div className="page-split">
+        <div className="page-split-side">
+          <CreateTaskForm
+            onCreated={(task) => setTasks((current) => [task, ...current])}
+          />
         </div>
 
-        {load === 'loading' && <TaskListSkeleton />}
-
-        {load === 'failed' && (
-          <div className="alert alert-danger" role="alert">
-            <span className="alert-title">Could not load the tasks</span>
-            <span>The server did not answer. Your tasks are still saved.</span>
-            <button
-              type="button"
-              className="btn btn-secondary tasks-alert-action"
-              onClick={retry}
-            >
-              Try again
-            </button>
+        <section className="page-section" aria-labelledby="tasks-heading">
+          <div className="page-section-header">
+            <h2 id="tasks-heading">All tasks</h2>
+            {load === 'ready' && tasks.length > 0 && (
+              <span className="muted">{tasks.length}</span>
+            )}
           </div>
-        )}
 
-        {load === 'ready' && tasks.length === 0 && (
-          <div className="empty">
-            <h3>No tasks yet</h3>
-            <p>Give your first task a title above and it will show up here.</p>
-          </div>
-        )}
+          {load === 'loading' && <TaskListSkeleton />}
 
-        {load !== 'loading' && tasks.length > 0 && (
-          <ul className="card tasks-list">
-            {tasks.map((task) => (
-              <li key={task.id} className="tasks-item">
-                <h3 className="tasks-item-title">{task.title}</h3>
-                {task.description && (
-                  <p className="tasks-item-description">{task.description}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          {load === 'failed' && (
+            <div className="alert alert-danger" role="alert">
+              <span className="alert-title">Could not load the tasks</span>
+              <span>
+                The server did not answer. Your tasks are still saved.
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary tasks-alert-action"
+                onClick={retry}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {load === 'ready' && tasks.length === 0 && (
+            <div className="empty">
+              <h3>No tasks yet</h3>
+              <p>
+                Create your first task with the form and it will show up here.
+              </p>
+            </div>
+          )}
+
+          {load !== 'loading' && tasks.length > 0 && (
+            <ul className="card tasks-list">
+              {tasks.map((task) => (
+                <li key={task.id} className="tasks-item">
+                  <h3 className="tasks-item-title">{task.title}</h3>
+                  {task.description && (
+                    <p className="tasks-item-description">{task.description}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

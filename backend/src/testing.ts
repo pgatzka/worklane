@@ -58,6 +58,8 @@ export function memoryUsers(): UserRepository & { stored: User[] } {
         updatedAt: NOW,
         updatedBy: actorId,
         active: true,
+        avatarIcon: 'user' as const,
+        avatarColor: 'blue' as const,
         ...user,
       }
       stored.push(created)
@@ -77,6 +79,13 @@ export function memoryUsers(): UserRepository & { stored: User[] } {
     async setActive(userId, active, actorId) {
       const user = stored.find((existing) => existing.id === userId)
       return user && Object.assign(user, { active, updatedBy: actorId })
+    },
+    async setAvatar(userId, { avatarIcon, avatarColor }, actorId) {
+      const user = stored.find((existing) => existing.id === userId)
+      return (
+        user &&
+        Object.assign(user, { avatarIcon, avatarColor, updatedBy: actorId })
+      )
     },
   }
 }

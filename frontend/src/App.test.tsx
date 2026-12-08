@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 import type { User } from './auth/api.ts'
@@ -16,6 +22,8 @@ const ada: User = {
   mustChangePassword: false,
   active: true,
   createdAt: '2026-12-08T10:00:00.000Z',
+  avatarIcon: 'user',
+  avatarColor: 'blue',
 }
 const admin: User = { ...ada, id: '2', username: 'admin', role: 'admin' }
 
@@ -174,6 +182,76 @@ test('opens the user management for an admin', async () => {
   expect(
     screen.getByRole('link', { name: 'Users' }).getAttribute('aria-current'),
   ).toBe('page')
+})
+
+test('shows the account with its icon in the sidebar', async () => {
+  stubApi({
+    'GET /api/auth/me': () =>
+      Response.json({ ...ada, avatarIcon: 'rocket', avatarColor: 'green' }),
+  })
+
+  render(<App />)
+
+  const profile = await screen.findByRole('link', { name: 'ada' })
+  expect(profile.getAttribute('href')).toBe('#profile')
+  const avatar = profile.querySelector('.avatar')
+  expect(avatar?.getAttribute('data-icon')).toBe('rocket')
+  expect(avatar?.getAttribute('data-color')).toBe('green')
+})
+
+test('opens the profile, where the icon and the password are changed', async () => {
+  stubApi({ 'GET /api/auth/me': () => Response.json(ada) })
+  window.location.hash = '#profile'
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Profile' })).toBeTruthy()
+  expect(
+    screen.getByRole('link', { name: 'ada' }).getAttribute('aria-current'),
+  ).toBe('page')
+  expect(screen.getByRole('group', { name: 'Icon' })).toBeTruthy()
+  expect(screen.getByLabelText('Current password')).toBeTruthy()
+})
+
+test('shows a newly chosen icon in the sidebar at once', async () => {
+  const calls = stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'POST /api/auth/avatar': (body) =>
+      Response.json({ ...ada, ...(body as object) }),
+  })
+  window.location.hash = '#profile'
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('radio', { name: 'Rocket' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Green' }))
+
+  await waitFor(() => {
+    const avatar = screen
+      .getByRole('link', { name: 'ada' })
+      .querySelector('.avatar')
+    expect(avatar?.getAttribute('data-icon')).toBe('rocket')
+    expect(avatar?.getAttribute('data-color')).toBe('green')
+  })
+  expect(calls).toContainEqual({
+    route: 'POST /api/auth/avatar',
+    body: { avatarIcon: 'rocket', avatarColor: 'green' },
+  })
+})
+
+test('keeps the previous icon when the new one cannot be saved', async () => {
+  stubApi({
+    'GET /api/auth/me': () => Response.json(ada),
+    'POST /api/auth/avatar': () => Response.json({}, { status: 500 }),
+  })
+  window.location.hash = '#profile'
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('radio', { name: 'Rocket' }))
+
+  expect(await screen.findByText('Could not save your icon')).toBeTruthy()
+  expect(
+    screen.getByRole<HTMLInputElement>('radio', { name: 'Person' }).checked,
+  ).toBe(true)
 })
 
 test('returns to the sign-in page after signing out', async () => {
