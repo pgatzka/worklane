@@ -1,0 +1,73 @@
+import Fastify from 'fastify'
+import type { FastifyServerOptions } from 'fastify'
+import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from './db/schema.ts'
+import type { NewTask, TaskRepository } from './tasks/repository.ts'
+
+type AppOptions = {
+  tasks: TaskRepository
+  logger?: FastifyServerOptions['logger']
+}
+
+const taskSchema = {
+  type: 'object',
+  required: ['id', 'title', 'description', 'createdAt'],
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    createdAt: { type: 'string', format: 'date-time' },
+  },
+} as const
+
+const newTaskSchema = {
+  type: 'object',
+  required: ['title'],
+  additionalProperties: false,
+  properties: {
+    // \S: at least one character that is not whitespace.
+    title: { type: 'string', maxLength: TITLE_MAX_LENGTH, pattern: '\\S' },
+    description: {
+      type: 'string',
+      maxLength: DESCRIPTION_MAX_LENGTH,
+      default: '',
+    },
+  },
+} as const
+
+export function buildApp({ tasks, logger = false }: AppOptions) {
+  const app = Fastify({ logger, bodyLimit: 64 * 1024 })
+
+  // Fastify's default handler sends the error message to the client. For
+  // server errors that could be a database message, so log it and send a
+  // fixed text instead.
+  app.setErrorHandler<Error & { statusCode?: number }>(
+    (error, request, reply) => {
+      const statusCode = error.statusCode ?? 500
+      if (statusCode >= 500) {
+        request.log.error(error)
+        return reply.status(500).send({ message: 'Internal server error' })
+      }
+      return reply.status(statusCode).send({ message: error.message })
+    },
+  )
+
+  app.get(
+    '/api/tasks',
+    { schema: { response: { 200: { type: 'array', items: taskSchema } } } },
+    () => tasks.list(),
+  )
+
+  app.post<{ Body: NewTask }>(
+    '/api/tasks',
+    { schema: { body: newTaskSchema, response: { 201: taskSchema } } },
+    async (request, reply) => {
+      const task = await tasks.create({
+        title: request.body.title.trim(),
+        description: request.body.description.trim(),
+      })
+      return reply.status(201).send(task)
+    },
+  )
+
+  return app
+}

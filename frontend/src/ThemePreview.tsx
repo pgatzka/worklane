@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import './ThemePreview.css'
-import { useTheme } from './theme/useTheme.ts'
+import ThemeToggle from './theme/ThemeToggle.tsx'
 
 type Status = 'todo' | 'progress' | 'review' | 'done'
 type Priority = 'urgent' | 'high' | 'medium' | 'low'
@@ -286,7 +286,6 @@ function Board() {
 }
 
 function ThemePreview() {
-  const [theme, setTheme] = useTheme()
   const [notify, setNotify] = useState(true)
 
   return (
@@ -300,22 +299,7 @@ function ThemePreview() {
             task tracker.
           </p>
         </div>
-        <div className="segmented" role="group" aria-label="Color theme">
-          <button
-            type="button"
-            aria-pressed={theme === 'dark'}
-            onClick={() => setTheme('dark')}
-          >
-            Dark
-          </button>
-          <button
-            type="button"
-            aria-pressed={theme === 'light'}
-            onClick={() => setTheme('light')}
-          >
-            Light
-          </button>
-        </div>
+        <ThemeToggle />
       </header>
 
       <Section
