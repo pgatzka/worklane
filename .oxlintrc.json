@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "oxc"],
-  "ignorePatterns": ["backup"],
   "rules": {
     "react/exhaustive-deps": "error",
     "react/only-export-components": ["error", { "allowConstantExport": true }],

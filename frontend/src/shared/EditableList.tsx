@@ -104,7 +104,7 @@ export default function EditableList<Item extends Entry>({
         </button>
       </div>
 
-      <ul className="card list">
+      <ul className="card list editable-list">
         {editing === NEW && (
           <li className="editable-list-form">{form(undefined, close)}</li>
         )}

@@ -40,7 +40,13 @@
   max-width: 32rem;
 }
 
-@media (max-width: 40rem) {
+/* The list is narrow on a narrow screen, and also beside a form. The reason
+   then goes below the row. */
+.editable-list {
+  container-type: inline-size;
+}
+
+@container (max-width: 46rem) {
   .editable-list-item {
     flex-wrap: wrap;
     padding-left: var(--space-4);
