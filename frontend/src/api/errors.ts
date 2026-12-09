@@ -44,6 +44,16 @@ const texts: Record<ErrorCode, string> = {
     'The moves have to lead from the start state to a done state.',
   invalid_transition:
     'A move has to join two different states of the workflow. Reload the page and try again.',
+  has_tasks:
+    'The project still has tasks. Only a project without tasks can be deleted.',
+  in_use: 'Tasks use it by now, so it cannot be deleted.',
+  state_in_use:
+    'Tasks of this type are in a state that you took out. Move them to another state first, or keep the state.',
+  not_allowed:
+    'The workflow does not allow this move. It may have changed in the meantime.',
+  unknown_type:
+    'This task type no longer exists. Reload the page and try again.',
+  unknown_assignee: 'This account is not active any more. Choose another one.',
   error: 'Something went wrong on the server. Try again later.',
 }
 

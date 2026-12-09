@@ -5,13 +5,16 @@ import io.github.pgatzka.worklane.jooq.enums.TaskTypeIcon;
 import io.github.pgatzka.worklane.jooq.tables.records.TaskTypesRecord;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.TaskTypesTable.TASK_TYPES;
+import static io.github.pgatzka.worklane.jooq.tables.TasksTable.TASKS;
 import static org.jooq.impl.DSL.lower;
 
 @Repository
@@ -27,6 +30,12 @@ class TaskTypeRepository {
 
     Optional<TaskTypesRecord> find(UUID key) {
         return dsl.fetchOptional(TASK_TYPES, TASK_TYPES.KEY.eq(key));
+    }
+
+    /** How many tasks have each type of a project; a type without tasks is missing. */
+    Map<Long, Integer> taskCounts(long projectId) {
+        return dsl.select(TASKS.TYPE_ID, DSL.count()).from(TASKS).where(TASKS.PROJECT_ID.eq(projectId))
+                .groupBy(TASKS.TYPE_ID).fetchMap(TASKS.TYPE_ID, DSL.count());
     }
 
     int count(long projectId) {

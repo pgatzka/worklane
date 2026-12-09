@@ -3,7 +3,7 @@ import type { SubmitEvent } from 'react'
 import type { TaskState, TaskType, Workflow } from '../api/types.ts'
 import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
-import UnsavedChanges from '../shared/UnsavedChanges.tsx'
+import { useUnsavedChanges } from '../shared/unsavedStore.ts'
 import { useChangeWorkflow } from '../taskTypes/taskTypes.ts'
 import { problemsOf, sameWorkflow } from './draft.ts'
 import StatesSection from './StatesSection.tsx'
@@ -29,6 +29,7 @@ export default function WorkflowEditor({ projectKey, type, states }: Props) {
   const workflow = draft ?? type.workflow
   const unchanged = sameWorkflow(workflow, type.workflow)
   const problems = problemsOf(workflow, states)
+  useUnsavedChanges(!unchanged && !isPending)
 
   function change(next: Workflow | undefined) {
     setDraft(next)
@@ -97,7 +98,6 @@ export default function WorkflowEditor({ projectKey, type, states }: Props) {
             </button>
           </div>
         </div>
-        <UnsavedChanges when={!unchanged && !isPending} />
       </form>
     </div>
   )

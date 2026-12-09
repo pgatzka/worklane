@@ -5,6 +5,7 @@ import ErrorAlert from './ErrorAlert.tsx'
 import { showNotice } from './noticeStore.ts'
 import TextAreaField from './TextAreaField.tsx'
 import TextField from './TextField.tsx'
+import { useUnsavedChanges } from './unsavedStore.ts'
 
 type Input = { name: string; description: string }
 
@@ -42,6 +43,12 @@ export default function EntryForm({
   const [description, setDescription] = useState(initial?.description ?? '')
   const [nameError, setNameError] = useState<string>()
   const nameInput = useRef<HTMLInputElement>(null)
+
+  useUnsavedChanges(
+    !saving.isPending &&
+      (name !== (initial?.name ?? '') ||
+        description !== (initial?.description ?? '')),
+  )
 
   useEffect(() => {
     nameInput.current?.focus()

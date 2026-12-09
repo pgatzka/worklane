@@ -6,7 +6,7 @@ import Loading from './Loading.tsx'
 type Props<Data> = {
   /** What is loaded, such as "the projects". */
   what: string
-  query: UseQueryResult<Data>
+  query: Pick<UseQueryResult<Data>, 'data' | 'error' | 'isFetching' | 'refetch'>
   children: (data: Data) => ReactNode
 }
 

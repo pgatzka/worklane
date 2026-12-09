@@ -59,6 +59,9 @@ public class TaskStateService {
     @Transactional
     void delete(UUID key) {
         TaskStatesRecord state = lockProjectOf(key);
+        if (states.hasTasks(state.getId())) {
+            throw new Refusal(ErrorCode.IN_USE);
+        }
         checkCanChange(state, null);
         states.delete(state.getId());
     }

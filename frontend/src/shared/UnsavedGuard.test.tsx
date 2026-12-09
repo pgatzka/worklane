@@ -3,16 +3,24 @@ import { Link } from 'react-router'
 import { expect, test } from 'vitest'
 import { mockBackend, openApp } from '../testing.tsx'
 import { LEAVE } from './leave.ts'
-import UnsavedChanges from './UnsavedChanges.tsx'
+import UnsavedGuard from './UnsavedGuard.tsx'
+import { useUnsavedChanges } from './unsavedStore.ts'
 
-function open(when: boolean) {
+function Form({ changed }: { changed: boolean }) {
+  useUnsavedChanges(changed)
+  return null
+}
+
+function open(changed: boolean) {
   mockBackend({})
   return openApp('/a', [
     {
       path: '/a',
       element: (
         <>
-          <UnsavedChanges when={when} />
+          <UnsavedGuard />
+          <Form changed={false} />
+          <Form changed={changed} />
           <Link to="/b">Next</Link>
           <Link to="/b" state={LEAVE}>
             Saved

@@ -1,0 +1,7 @@
+/* Edit and Delete, at the end of the row of the title. */
+.task-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin-left: auto;
+}

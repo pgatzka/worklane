@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 import { setSessionEnded, useSessionEnded } from '../api/session.ts'
 import type { Me } from '../api/types.ts'
 import Notice from '../shared/Notice.tsx'
+import UnsavedGuard from '../shared/UnsavedGuard.tsx'
 import './AppShell.css'
 import SessionEndedDialog from './SessionEndedDialog.tsx'
 import Sidebar from './Sidebar.tsx'
@@ -50,6 +51,7 @@ export default function AppShell({ me }: Props) {
         {announcement}
       </div>
       <Notice />
+      <UnsavedGuard />
       {sessionEnded && (
         <SessionEndedDialog onClose={() => setSessionEnded(false)} />
       )}

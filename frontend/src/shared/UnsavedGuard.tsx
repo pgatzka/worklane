@@ -2,27 +2,30 @@ import { useEffect } from 'react'
 import { useBlocker } from 'react-router'
 import ConfirmDialog from './ConfirmDialog.tsx'
 import type { LEAVE } from './leave.ts'
+import { useHasUnsavedChanges } from './unsavedStore.ts'
 
-type Props = { when: boolean }
-
-/** Asks before the user leaves the page, as long as `when` is true. */
-export default function UnsavedChanges({ when }: Props) {
+/**
+ * Asks before unsaved changes are lost. The router allows one guard, so the
+ * shell has it and the forms report to it with useUnsavedChanges.
+ */
+export default function UnsavedGuard() {
+  const unsaved = useHasUnsavedChanges()
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      when &&
+      unsaved &&
       currentLocation.pathname !== nextLocation.pathname &&
       (nextLocation.state as typeof LEAVE | null)?.leave !== true,
   )
 
   // Closing the tab or following a link out of the app.
   useEffect(() => {
-    if (!when) {
+    if (!unsaved) {
       return
     }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [when])
+  }, [unsaved])
 
   if (blocker.state !== 'blocked') {
     return null

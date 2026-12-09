@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
@@ -37,6 +38,10 @@ public abstract class ProjectTest extends IntegrationTest {
     /** The key of the type with a name. */
     protected String type(String name) {
         return keyOf("task-types", name);
+    }
+
+    protected static void assertRefused(MvcTestResult answer, int status, String code) {
+        assertThat(answer).hasStatus(status).bodyJson().isLenientlyEqualTo("{\"code\": \"" + code + "\"}");
     }
 
     protected MvcTestResult createState(String name, String type) {

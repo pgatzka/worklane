@@ -68,6 +68,9 @@ public class WorkflowService {
         if (!workflow.canBeFinished(types)) {
             throw new Refusal(ErrorCode.UNREACHABLE_DONE);
         }
+        if (workflows.hasTasksOutside(typeId, workflow.states())) {
+            throw new Refusal(ErrorCode.STATE_IN_USE);
+        }
         workflows.save(projectId, typeId, workflow, actorId);
     }
 

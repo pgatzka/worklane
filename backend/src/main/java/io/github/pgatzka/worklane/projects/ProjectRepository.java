@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.ProjectFavoritesTable.PROJECT_FAVORITES;
 import static io.github.pgatzka.worklane.jooq.tables.ProjectsTable.PROJECTS;
+import static io.github.pgatzka.worklane.jooq.tables.TasksTable.TASKS;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.lower;
 
@@ -61,6 +62,10 @@ class ProjectRepository {
             project.setDescription(change.description());
         }
         dsl.update(PROJECTS).set(project).where(PROJECTS.ID.eq(id)).execute();
+    }
+
+    boolean hasTasks(long id) {
+        return dsl.fetchExists(TASKS, TASKS.PROJECT_ID.eq(id));
     }
 
     void delete(long id) {

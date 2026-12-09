@@ -63,6 +63,9 @@ public class TaskTypeService {
     @Transactional
     void delete(UUID key) {
         TaskTypesRecord type = lockProjectOf(key);
+        if (types.taskCounts(type.getProjectId()).containsKey(type.getId())) {
+            throw new Refusal(ErrorCode.IN_USE);
+        }
         if (types.count(type.getProjectId()) == 1) {
             throw new Refusal(ErrorCode.LAST_TYPE);
         }
@@ -93,9 +96,10 @@ public class TaskTypeService {
 
     private List<TaskType> list(long projectId) {
         Map<Long, WorkflowAnswer> workflowOfType = workflows.list(projectId);
+        Map<Long, Integer> taskCounts = types.taskCounts(projectId);
         return types.list(projectId).stream()
                 .map(type -> new TaskType(type.getKey(), type.getName(), type.getDescription(), type.getColor(),
-                        type.getIcon(), 0, workflowOfType.get(type.getId())))
+                        type.getIcon(), taskCounts.getOrDefault(type.getId(), 0), workflowOfType.get(type.getId())))
                 .toList();
     }
 

@@ -15,9 +15,11 @@ import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.ProjectsTable.PROJECTS;
 import static io.github.pgatzka.worklane.jooq.tables.TaskStatesTable.TASK_STATES;
+import static io.github.pgatzka.worklane.jooq.tables.TasksTable.TASKS;
+import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.lower;
 import static org.jooq.impl.DSL.select;
-import static org.jooq.impl.DSL.val;
+import static org.jooq.impl.DSL.selectCount;
 
 @Repository
 @RequiredArgsConstructor
@@ -39,6 +41,10 @@ class TaskStateRepository {
 
     Optional<TaskStatesRecord> find(UUID key) {
         return dsl.fetchOptional(TASK_STATES, TASK_STATES.KEY.eq(key));
+    }
+
+    boolean hasTasks(long id) {
+        return dsl.fetchExists(TASKS, TASKS.STATE_ID.eq(id));
     }
 
     int count(long projectId, TaskStateType type) {
@@ -77,7 +83,8 @@ class TaskStateRepository {
     }
 
     private SelectJoinStep<Record5<UUID, String, String, TaskStateType, Integer>> selectStates() {
-        return dsl.select(TASK_STATES.KEY, TASK_STATES.NAME, TASK_STATES.DESCRIPTION, TASK_STATES.TYPE, val(0))
+        return dsl.select(TASK_STATES.KEY, TASK_STATES.NAME, TASK_STATES.DESCRIPTION, TASK_STATES.TYPE,
+                        field(selectCount().from(TASKS).where(TASKS.STATE_ID.eq(TASK_STATES.ID))))
                 .from(TASK_STATES);
     }
 

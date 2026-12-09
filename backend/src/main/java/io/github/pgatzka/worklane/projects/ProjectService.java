@@ -1,5 +1,7 @@
 package io.github.pgatzka.worklane.projects;
 
+import io.github.pgatzka.worklane.api.ErrorCode;
+import io.github.pgatzka.worklane.api.Refusal;
 import io.github.pgatzka.worklane.taskstates.TaskStateService;
 import io.github.pgatzka.worklane.tasktypes.TaskTypeService;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +45,11 @@ class ProjectService {
 
     @Transactional
     void delete(UUID key) {
-        projects.delete(lock.lock(key));
+        long id = lock.lock(key);
+        if (projects.hasTasks(id)) {
+            throw new Refusal(ErrorCode.HAS_TASKS);
+        }
+        projects.delete(id);
     }
 
     @Transactional

@@ -7,10 +7,12 @@ import org.jooq.DSLContext;
 import org.jooq.Records;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.UsersTable.USERS;
+import static org.jooq.impl.DSL.lower;
 
 @Repository
 @RequiredArgsConstructor
@@ -23,6 +25,14 @@ class UserRepository {
                 .from(USERS)
                 .where(USERS.KEYCLOAK_ID.eq(keycloakId), USERS.ACTIVE.isTrue())
                 .fetchOptional(Records.mapping(User::new));
+    }
+
+    /** Every account by name. */
+    List<Account> list() {
+        return dsl.select(USERS.KEY, USERS.USERNAME, USERS.AVATAR_ICON, USERS.AVATAR_COLOR, USERS.ACTIVE)
+                .from(USERS)
+                .orderBy(lower(USERS.USERNAME))
+                .fetch(Records.mapping(Account::new));
     }
 
     void save(UUID keycloakId, String username, boolean active, Long actorId) {

@@ -4,9 +4,12 @@ import { createMemoryRouter } from 'react-router'
 import type { RouteObject } from 'react-router'
 import { vi } from 'vitest'
 import type {
+  Account,
   ErrorCode,
   Me,
   Project,
+  Task,
+  TaskDetails,
   TaskState,
   TaskType,
 } from './api/types.ts'
@@ -85,6 +88,33 @@ export const bug: TaskType = {
   color: 'red',
   icon: 'bug',
   taskCount: 2,
+}
+
+export const ben: Account = {
+  key: 'key-ben',
+  username: 'ben',
+  avatarIcon: 'dog',
+  avatarColor: 'green',
+  active: true,
+}
+
+export const webTask: Task = {
+  key: 'key-1',
+  code: 'WEB-1',
+  title: 'Write it',
+  excerpt: 'All of it',
+  project: website,
+  type: task,
+  state: open,
+  moves: [done],
+}
+
+export const details: TaskDetails = {
+  task: webTask,
+  description: 'All of it',
+  createdAt: '2026-12-01T10:00:00Z',
+  createdBy: 'anna',
+  updatedAt: '2026-12-02T10:00:00Z',
 }
 
 export type Call = { route: string; url: string; body: unknown }

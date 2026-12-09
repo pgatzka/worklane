@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static io.github.pgatzka.worklane.jooq.tables.TaskStatesTable.TASK_STATES;
+import static io.github.pgatzka.worklane.jooq.tables.TasksTable.TASKS;
 import static io.github.pgatzka.worklane.jooq.tables.WorkflowStatesTable.WORKFLOW_STATES;
 import static io.github.pgatzka.worklane.jooq.tables.WorkflowTransitionsTable.WORKFLOW_TRANSITIONS;
 import static org.jooq.impl.DSL.excluded;
@@ -52,6 +53,11 @@ class WorkflowRepository {
         starts.forEach((type, start) -> workflows.put(type,
                 new Workflow(start, states.get(type), transitions.getOrDefault(type, Map.of()))));
         return workflows;
+    }
+
+    /** Whether a task of the type is in a state that is not one of these. */
+    boolean hasTasksOutside(long typeId, Set<Long> states) {
+        return dsl.fetchExists(TASKS, TASKS.TYPE_ID.eq(typeId), TASKS.STATE_ID.notIn(states));
     }
 
     /** Writes only what differs, so that the rest keeps its audit columns. */

@@ -1,0 +1,5 @@
+/* The inputs keep a readable width. */
+.task-edit {
+  width: 100%;
+  max-width: 48rem;
+}

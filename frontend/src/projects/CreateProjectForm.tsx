@@ -6,7 +6,7 @@ import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
-import UnsavedChanges from '../shared/UnsavedChanges.tsx'
+import { useUnsavedChanges } from '../shared/unsavedStore.ts'
 import { useCreateProject } from './useProjects.ts'
 
 const max = limits.CreateProjectRequest
@@ -24,6 +24,9 @@ export default function CreateProjectForm() {
   const codeTaken = hasCode(error, 'code_taken')
   const code = project.code.trim()
   const codeInvalid = code.length > max.code || /[^A-Z0-9]/.test(code)
+  useUnsavedChanges(
+    !isPending && Object.values(project).some((text) => text !== ''),
+  )
 
   function change(part: Partial<typeof EMPTY>) {
     setProject({ ...project, ...part })
@@ -116,9 +119,6 @@ export default function CreateProjectForm() {
           {isPending ? 'Creating…' : 'Create project'}
         </button>
       </div>
-      <UnsavedChanges
-        when={!isPending && Object.values(project).some((text) => text !== '')}
-      />
     </form>
   )
 }

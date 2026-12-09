@@ -28,6 +28,12 @@ public enum ErrorCode {
     NO_DONE(HttpStatus.BAD_REQUEST, "A workflow needs at least one done state."),
     UNREACHABLE_DONE(HttpStatus.BAD_REQUEST, "The transitions must lead from the start state to a done state."),
     INVALID_TRANSITION(HttpStatus.BAD_REQUEST, "A transition joins two different states of the workflow, once."),
+    HAS_TASKS(HttpStatus.CONFLICT, "The project has tasks."),
+    IN_USE(HttpStatus.CONFLICT, "Tasks use it."),
+    STATE_IN_USE(HttpStatus.CONFLICT, "Tasks of this type are in a state that the workflow would lose."),
+    NOT_ALLOWED(HttpStatus.CONFLICT, "The workflow of the task type does not allow this move."),
+    UNKNOWN_TYPE(HttpStatus.BAD_REQUEST, "The project has no such task type."),
+    UNKNOWN_ASSIGNEE(HttpStatus.BAD_REQUEST, "There is no such active account."),
     ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on the server.");
 
     private final HttpStatus status;

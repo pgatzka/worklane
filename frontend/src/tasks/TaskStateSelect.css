@@ -1,0 +1,28 @@
+/* The color says what the state counts as: muted for open, the accent for
+   in progress, green for done. */
+.task-state-select {
+  flex-shrink: 0;
+  width: auto;
+  max-width: 12rem;
+  height: 2rem;
+  padding: 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+}
+
+.task-state-select[data-type='in_progress'] {
+  border-color: color-mix(in oklch, var(--primary) 40%, transparent);
+  color: var(--primary);
+}
+
+.task-state-select[data-type='done'] {
+  border-color: color-mix(in oklch, var(--success) 40%, transparent);
+  color: var(--success);
+}
+
+/* The list of the browser keeps the colors of the page. */
+.task-state-select option {
+  color: var(--text);
+}

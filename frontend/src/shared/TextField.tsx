@@ -3,6 +3,7 @@ import Field from './Field.tsx'
 
 type Props = {
   label: string
+  name?: string
   value: string
   onChange: (value: string) => void
   hint?: ReactNode

@@ -52,6 +52,11 @@
     text-align: left;
   }
 
+  /* Wraps to a line of its own before it gets too narrow to read. */
+  .editable-list-item .list-item-text {
+    flex-basis: 9rem;
+  }
+
   .editable-list-buttons {
     margin-left: auto;
   }

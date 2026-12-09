@@ -151,8 +151,4 @@ class WorkflowTest extends ProjectTest {
         return send(PATCH, "/api/task-states/{key}", "{\"type\": \"" + type + "\"}", state(state));
     }
 
-    private static void assertRefused(MvcTestResult answer, int status, String code) {
-        assertThat(answer).hasStatus(status).bodyJson().isLenientlyEqualTo("{\"code\": \"" + code + "\"}");
-    }
-
 }

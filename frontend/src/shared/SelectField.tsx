@@ -3,6 +3,7 @@ import Field from './Field.tsx'
 
 type Props = {
   label: string
+  name?: string
   value: string
   options: { value: string; label: string }[]
   onChange: (value: string) => void
@@ -16,6 +17,7 @@ type Props = {
 /** One of several. */
 export default function SelectField({
   label,
+  name,
   value,
   options,
   onChange,
@@ -29,6 +31,7 @@ export default function SelectField({
       {(props) => (
         <select
           {...props}
+          name={name}
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}

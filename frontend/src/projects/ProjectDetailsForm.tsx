@@ -7,7 +7,7 @@ import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
-import UnsavedChanges from '../shared/UnsavedChanges.tsx'
+import { useUnsavedChanges } from '../shared/unsavedStore.ts'
 import { useChangeProject } from './useProjects.ts'
 
 const max = limits.ChangeProjectRequest
@@ -23,6 +23,7 @@ export default function ProjectDetailsForm({ project }: Props) {
   const nameTaken = hasCode(error, 'name_taken')
   const changed =
     name.trim() !== project.name || description.trim() !== project.description
+  useUnsavedChanges(changed && !isPending)
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,7 +89,6 @@ export default function ProjectDetailsForm({ project }: Props) {
           {isPending ? 'Saving…' : 'Save'}
         </button>
       </div>
-      <UnsavedChanges when={changed && !isPending} />
     </form>
   )
 }

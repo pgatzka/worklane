@@ -1,4 +1,3 @@
-import { Navigate } from 'react-router'
 import type { RouteObject } from 'react-router'
 import CrashedPage from './layout/CrashedPage.tsx'
 import NotFoundPage from './layout/NotFoundPage.tsx'
@@ -8,6 +7,8 @@ import ProjectPage from './projects/ProjectPage.tsx'
 import ProjectRoute from './projects/ProjectRoute.tsx'
 import ProjectSettingsPage from './projects/ProjectSettingsPage.tsx'
 import ProjectsPage from './projects/ProjectsPage.tsx'
+import TaskPage from './tasks/TaskPage.tsx'
+import TasksPage from './tasks/TasksPage.tsx'
 
 /** Every address of the app. */
 export const routes: RouteObject[] = [
@@ -19,13 +20,14 @@ export const routes: RouteObject[] = [
         // A page that crashes leaves the shell around it alone.
         ErrorBoundary: CrashedPage,
         children: [
-          { index: true, element: <Navigate to="/projects" replace /> },
+          { index: true, Component: TasksPage },
           { path: 'projects', Component: ProjectsPage },
           {
             path: 'projects/:projectKey',
             Component: ProjectRoute,
             children: [
               { index: true, Component: ProjectPage },
+              { path: 'tasks/:taskKey', Component: TaskPage },
               { path: 'settings', Component: ProjectSettingsPage },
               {
                 path: 'settings/workflows/:typeKey',

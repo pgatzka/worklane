@@ -1,8 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { path, request } from './http.ts'
+import { useChange } from './useChange.ts'
 
 /** Everything that was loaded about a project is below this key. */
 export const projectQueryKey = (projectKey: string) => ['project', projectKey]
+
+/** The list with the tasks of all projects. */
+export const allTasksQueryKey = ['tasks']
 
 /**
  * Changes something in a project. Everything about the project is loaded
@@ -15,8 +19,12 @@ export function useProjectChange<Variables, Answer = unknown>(
 ) {
   const queryClient = useQueryClient()
   const reload = () =>
-    queryClient.invalidateQueries({ queryKey: projectQueryKey(projectKey) })
-  return useMutation({
+    Promise.all(
+      [projectQueryKey(projectKey), allTasksQueryKey].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    )
+  return useChange({
     mutationFn: send,
     onSuccess: reload,
     // A refusal can mean that someone else has changed the project.
@@ -30,6 +38,8 @@ export function projectResource<Entry, Input extends object>(name: string) {
     useList: (projectKey: string) =>
       useQuery({
         queryKey: [...projectQueryKey(projectKey), name],
+        // A form asks with an empty key until a project is chosen.
+        enabled: projectKey !== '',
         queryFn: ({ signal }) =>
           request<Entry[]>(`/api/${name}${path`?project=${projectKey}`}`, {
             signal,
