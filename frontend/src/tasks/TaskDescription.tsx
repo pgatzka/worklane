@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { TaskDetails } from '../api/types.ts'
 import './TaskDescription.css'
 
@@ -7,9 +8,10 @@ type Props = {
 }
 
 export default function TaskDescription({ details, onEdit }: Props) {
+  const headingId = useId()
   return (
-    <section className="page-section" aria-labelledby="task-description">
-      <h2 id="task-description" className="task-description-heading">
+    <section className="page-section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="task-description-heading">
         Description
       </h2>
       {details.description ? (

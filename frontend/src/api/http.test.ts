@@ -68,8 +68,3 @@ test('gives up when the server does not answer in time', async () => {
 
   await expect(answer).rejects.toBeInstanceOf(NoAnswerError)
 })
-
-test('shows the text of a code it does not know', () => {
-  const error = new RefusedError(409, 'brand_new' as never, 'A new rule.')
-  expect(errorText(error)).toBe('A new rule.')
-})

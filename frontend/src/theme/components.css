@@ -264,14 +264,6 @@ textarea.input {
   --tone: var(--success);
 }
 
-.badge-warning {
-  --tone: var(--warning);
-}
-
-.badge-danger {
-  --tone: var(--danger);
-}
-
 /* The icon an account chose, on the color it chose. */
 
 .avatar {
@@ -448,10 +440,6 @@ textarea.input {
 
 .alert-title {
   font-weight: var(--weight-medium);
-}
-
-.alert-success {
-  --tone: var(--success);
 }
 
 .alert-warning {

@@ -1,4 +1,5 @@
 import Loaded from '../shared/Loaded.tsx'
+import Section from '../shared/Section.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import CreateProjectForm from './CreateProjectForm.tsx'
 import ProjectList from './ProjectList.tsx'
@@ -10,23 +11,15 @@ export default function ProjectsPage() {
   return (
     <div className="page">
       <h1>Projects</h1>
-
       <div className="page-split">
         <div className="page-split-side">
           <CreateProjectForm />
         </div>
-
-        <section className="page-section" aria-labelledby="projects-heading">
-          <div className="page-section-header">
-            <h2 id="projects-heading">All projects</h2>
-            {projects.data && projects.data.length > 0 && (
-              <span className="muted">{projects.data.length}</span>
-            )}
-          </div>
+        <Section title="All projects" count={projects.data?.length}>
           <Loaded what="the projects" query={projects}>
             {(loaded) => <ProjectList projects={loaded} />}
           </Loaded>
-        </section>
+        </Section>
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { setSessionEnded, useSessionEnded } from '../api/session.ts'
 import type { Me } from '../api/types.ts'
 import Notice from '../shared/Notice.tsx'
@@ -52,6 +52,7 @@ export default function AppShell({ me }: Props) {
       </div>
       <Notice />
       <UnsavedGuard />
+      <ScrollRestoration />
       {sessionEnded && (
         <SessionEndedDialog onClose={() => setSessionEnded(false)} />
       )}

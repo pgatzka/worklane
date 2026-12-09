@@ -25,6 +25,16 @@ system, and writes it to `created_by` and `updated_by` on insert and
 to `updated_by` on update. A change by the system sets `updated_by`
 to `NULL`, also when a user changed the row before.
 
+Give every table a `BEFORE UPDATE` trigger with the function
+`worklane.set_audit_columns()`:
+
+- It sets `updated_at` to the time of the database. No Java code writes
+  `created_at` or `updated_at`.
+- An update that changes no other column keeps `updated_at` and
+  `updated_by` as they were, so that it leaves no trace.
+- Name a column as an argument of the trigger when a change of it does
+  not count as a change of the row, such as `task_counter` of a project.
+
 This applies to every table of the app in
 `backend/src/main/resources/db/migration/`, including join tables.
 There are no exceptions. The tables of Keycloak are not tables of the

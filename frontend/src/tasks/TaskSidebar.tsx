@@ -3,32 +3,9 @@ import type { TaskDetails } from '../api/types.ts'
 import { projectPath } from '../projects/paths.ts'
 import AssigneeField from './AssigneeField.tsx'
 import './TaskSidebar.css'
+import TaskFact from './TaskFact.tsx'
 import TaskStateSelect from './TaskStateSelect.tsx'
 import TypeField from './TypeField.tsx'
-
-const dateFormat = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
-type ChangeProps = {
-  label: string
-  at: string
-  by: string | undefined
-}
-
-/** When something happened and who did it. */
-function Change({ label, at, by }: ChangeProps) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
-        <time dateTime={at}>{dateFormat.format(new Date(at))}</time>{' '}
-        <span className="muted">by {by ?? 'the system'}</span>
-      </dd>
-    </div>
-  )
-}
 
 type Props = { details: TaskDetails }
 
@@ -55,12 +32,12 @@ export default function TaskSidebar({ details }: Props) {
               </Link>
             </dd>
           </div>
-          <Change
+          <TaskFact
             label="Created"
             at={details.createdAt}
             by={details.createdBy}
           />
-          <Change
+          <TaskFact
             label="Updated"
             at={details.updatedAt}
             by={details.updatedBy}

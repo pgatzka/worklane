@@ -43,8 +43,8 @@ export default function TypeField({ task }: Props) {
           }
           onCancel={() => setNext(undefined)}
         >
-          The task leaves the state “{task.state.name}” and starts again in the
-          first state of the workflow of {next.name}.
+          The task starts over in the first state of the workflow of {next.name}
+          .
         </ConfirmDialog>
       )}
     </>

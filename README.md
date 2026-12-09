@@ -1,151 +1,132 @@
 # worklane
 
-> The app is being rebuilt. Until that is finished, this file describes
-> the previous state, which is kept in `backup/`.
+A task tracker for teams. Work is organized in projects, and every project
+decides for itself how its tasks move:
 
-A task list. You sign in, create projects and add tasks to them, each
-with a title and a description, and they are stored in a PostgreSQL
-database. The projects you mark as favorites show up in the sidebar.
-Admins create the accounts of the other users.
+- **Projects** have a short code such as WEB, which starts the number of
+  each of their tasks, as in WEB-12. The projects you star stay in the
+  sidebar.
+- **Tasks** have a title, a description, a type, a state and somebody who
+  works on them.
+- **States** such as Open or In review belong to a project. Each one
+  counts as open, in progress or done.
+- **Types** such as Task or Bug belong to a project as well. Each one has
+  a workflow: the states its tasks can be in, the one they start in, and
+  the moves between them. A diagram shows it while you edit it.
 
-The project is an npm workspace with two packages:
-
-- `frontend/` is a React application built with
-  [Vite](https://vite.dev/)
-- `backend/` is a [Fastify](https://fastify.dev/) API that reads and
-  writes the database with [Drizzle ORM](https://orm.drizzle.team/)
-
-Both are written in TypeScript.
+The backend is a [Spring Boot](https://spring.io/projects/spring-boot)
+application with [jOOQ](https://www.jooq.org/) and PostgreSQL. The
+frontend is a [React](https://react.dev/) application that the build
+packs into the same jar. [Keycloak](https://www.keycloak.org/) manages
+the accounts and the sign-in.
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/) 24 or later; the backend runs its
-  TypeScript sources directly with Node.js
-- npm, which ships with Node.js
-- [Docker](https://www.docker.com/) with Docker Compose, for the
-  development database
+- JDK 25
+- [Node.js](https://nodejs.org/) 24 or later, with npm
+- [Docker](https://www.docker.com/) with Docker Compose; the build needs
+  it too, because it runs the migrations and the tests on a real
+  PostgreSQL
 
-## Setup
+## Development
 
-Install the dependencies of both packages:
-
-```bash
-npm install
-```
-
-Create your local configuration and set passwords of your own in it,
-one for the database and one for the first account:
+Start the backend. This also starts PostgreSQL and Keycloak in Docker:
 
 ```bash
-cp .env.example .env
+./gradlew :backend:bootRun
 ```
 
-Start the database and create its tables:
+Generate the API types once, and again when the API has changed. Then
+start the frontend in a second terminal:
 
 ```bash
-npm run db:up
-npm run db:migrate
+./gradlew :frontend:generateApi
+npm run dev
 ```
 
-## Usage
+Open [http://localhost:5173](http://localhost:5173) and sign in as `admin`
+with the password `change-me`. Keycloak asks for a new one.
 
-Start the backend and the frontend in two terminals:
+| Command                           | What it does                                                    |
+| --------------------------------- | --------------------------------------------------------------- |
+| `./gradlew build`                 | Run every check and build `backend/build/libs/backend.jar`      |
+| `./gradlew :backend:bootRun`      | Start the backend, PostgreSQL and Keycloak                      |
+| `./gradlew :backend:test`         | Run the backend tests                                           |
+| `./gradlew :backend:generateJooq` | Generate the jOOQ sources from the migrations                   |
+| `./gradlew :frontend:generateApi` | Install the npm packages and generate the API types             |
+| `npm run dev`                     | Start the frontend with hot reloading                           |
+| `npm test`                        | Run the frontend tests                                          |
+| `npm run lint`                    | Lint with [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) |
+| `npm run format`                  | Format everything but the Java code                             |
 
-```bash
-npm run dev:backend
-npm run dev:frontend
-```
-
-Then open the address that the frontend prints and sign in as `admin`
-with the `ADMIN_PASSWORD` from `.env`. The frontend forwards requests
-for `/api` to the backend on port 3000.
-
-All commands run from the project root:
-
-| Command                | What it does                                               |
-| ---------------------- | ---------------------------------------------------------- |
-| `npm run dev:frontend` | Start the frontend with hot reloading                      |
-| `npm run dev:backend`  | Start the API and restart it when a file changes           |
-| `npm run db:up`        | Start PostgreSQL in Docker and wait until it is ready      |
-| `npm run db:down`      | Stop PostgreSQL; the data is kept in a Docker volume       |
-| `npm run db:migrate`   | Apply the migrations that the database does not have yet   |
-| `npm run db:generate`  | Create a migration from changes to the database schema     |
-| `npm run build`        | Type check both packages and build the frontend            |
-| `npm run lint`         | Lint with [Oxlint](https://oxc.rs/docs/guide/usage/linter) |
-| `npm run format`       | Format all files with [Prettier](https://prettier.io/)     |
-| `npm run format:check` | Check formatting without changing files                    |
-| `npm test`             | Run the tests once with [Vitest](https://vitest.dev/)      |
-
-To delete the development database with all its data, run
-`docker compose down --volumes`.
-
-## Configuration
-
-Docker Compose and the backend read the same variables from `.env`:
-
-| Variable         | Meaning                                                  | Default     |
-| ---------------- | -------------------------------------------------------- | ----------- |
-| `PGHOST`         | Host of the database                                     | none        |
-| `PGPORT`         | Port of the database on your machine                     | `5432`      |
-| `PGUSER`         | Database user                                            | none        |
-| `PGPASSWORD`     | Password of the database user                            | none        |
-| `PGDATABASE`     | Name of the database                                     | none        |
-| `HOST`           | Address the API listens on                               | `127.0.0.1` |
-| `PORT`           | Port the API listens on; the frontend expects 3000       | `3000`      |
-| `ADMIN_PASSWORD` | Password of the first account; see [Accounts](#accounts) | none        |
-
-The database password is set when the database is created. To change it
-later, delete the database as described above and start it again.
+PostgreSQL listens on port 5432 and Keycloak on port 8081, on this
+machine only. To delete both with all their data, run
+`docker compose down --volumes`. The next start creates them again, with
+the realm in `keycloak/worklane-realm.json`.
 
 ## Accounts
 
-Everything except the sign-in page needs an account. An account has one
-of two roles:
+Accounts and passwords are managed in Keycloak. The Profile page links to
+it: everybody can change their own password there, and an admin can manage
+all accounts. A new account has the role `user`; give it the role `admin`
+to let it manage accounts.
 
-- `admin` has full access, including the Users page
-- `user` can work with the projects and the tasks
+The app reads the accounts from Keycloak every minute. So a new account
+can get tasks before its first sign-in, and a deactivated one is signed
+out of the app within that time. A change of the role takes effect at the
+next sign-in.
 
-When the backend starts and the database has no account, it creates the
-account `admin` with the password from `ADMIN_PASSWORD`. Without that
-variable the backend does not start. Once an account exists the variable
-is ignored, so changing it does not change the password; use the
-Profile page of the app for that.
+Keycloak blocks an account for a while after too many wrong passwords.
 
-An admin creates further accounts on the Users page. The app generates
-an initial password and shows it once, for the admin to pass on. Whoever
-signs in with an initial password has to choose a new one before they
-can do anything else.
+## Running it outside of development
 
-On the same page an admin can do two things to another account:
+The jar contains the whole app. It needs a PostgreSQL 18 database, a
+Keycloak realm and these environment variables:
 
-- Reset its password, for someone who forgot theirs. The account gets a
-  new initial password, and the old one stops working.
-- Deactivate it. The account can no longer sign in, but it and
-  everything it created are kept, and an admin can activate it again.
+| Variable                              | Meaning                                          |
+| ------------------------------------- | ------------------------------------------------ |
+| `SPRING_DATASOURCE_URL`               | Such as `jdbc:postgresql://db:5432/worklane`     |
+| `SPRING_DATASOURCE_USERNAME`          | Database user; it owns the schema `worklane`     |
+| `SPRING_DATASOURCE_PASSWORD`          | Password of the database user                    |
+| `WORKLANE_KEYCLOAK_URL`               | Address of Keycloak, for the browser and the app |
+| `WORKLANE_KEYCLOAK_REALM`             | Name of the realm                                |
+| `WORKLANE_KEYCLOAK_CLIENTID`          | Client for the sign-in                           |
+| `WORKLANE_KEYCLOAK_CLIENTSECRET`      | Secret of that client                            |
+| `WORKLANE_KEYCLOAK_SYNC_CLIENTID`     | Client that reads the accounts                   |
+| `WORKLANE_KEYCLOAK_SYNC_CLIENTSECRET` | Secret of that client                            |
+| `WORKLANE_KEYCLOAK_SYNC_INTERVAL`     | Time between two reads, `1m` by default          |
+| `SERVER_PORT`                         | Port of the app, 8080 by default                 |
 
-Both sign the account out everywhere. Admins cannot do either to their
-own account.
+```bash
+java -jar backend.jar
+```
 
-A session lasts seven days and is kept in a cookie. Serve the app over
-HTTPS outside of local development, so that the cookie and the passwords
-are encrypted in transit.
+Use `keycloak/worklane-realm.json` as a template for the realm, but never
+as it is: give both clients new secrets, remove the account `admin` or
+give it another password, and replace the localhost addresses of the
+client `worklane`. With the app at `https://worklane.example` they are:
+
+- Valid redirect URI: `https://worklane.example/login/oauth2/code/keycloak`
+- Valid post logout redirect URI: `https://worklane.example/`
+
+Put a reverse proxy that ends HTTPS in front of the app. It has to send
+the headers `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`
+and reach the app from a private address; the app ignores these headers
+from anywhere else. With HTTPS the cookies are marked as `Secure`.
+
+Run one instance only: the sessions are kept in memory. After a restart
+the browser is sent to Keycloak once and comes back signed in.
+`/actuator/health` tells whether the app is up.
 
 ## Database migrations
 
-The tables are defined in `backend/src/db/schema.ts`.
-[Drizzle Kit](https://orm.drizzle.team/docs/kit-overview) turns a change
-to that file into a numbered SQL file in `backend/drizzle/`:
-
-```bash
-npm run db:generate --workspace backend -- --name describe_the_change
-npm run db:migrate
-```
-
-Commit the generated files together with the schema change. Do not edit
-a migration that has already been applied; add a new one instead.
+[Flyway](https://documentation.red-gate.com/flyway) applies the SQL files
+in `backend/src/main/resources/db/migration/` when the app starts. Give a
+new versioned file a number above all existing ones. The build generates
+the jOOQ classes from these files, so a change of a table shows up in the
+Java code with the next build.
 
 ## Continuous integration
 
-GitHub Actions runs the lint, the format check, the tests and the build
-on every pull request and on every push to `main`. The workflow is in
-`.github/workflows/ci.yml`. The tests do not need a database.
+GitHub Actions runs `./gradlew build` on every pull request and on every
+push to `main`.

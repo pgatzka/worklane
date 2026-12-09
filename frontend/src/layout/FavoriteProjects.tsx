@@ -1,10 +1,12 @@
 import { Folder } from 'lucide-react'
+import { useId } from 'react'
 import { NavLink } from 'react-router'
 import { projectPath } from '../projects/paths.ts'
 import { useProjects } from '../projects/useProjects.ts'
 
 /** The part of the navigation with the projects the account has starred. */
 export default function FavoriteProjects() {
+  const headingId = useId()
   const { data: projects } = useProjects()
   // A failed load is shown by the pages; here is no room for it.
   if (!projects) {
@@ -12,8 +14,8 @@ export default function FavoriteProjects() {
   }
   const favorites = projects.filter((project) => project.favorite)
   return (
-    <section className="sidebar-section" aria-labelledby="sidebar-favorites">
-      <h2 id="sidebar-favorites" className="sidebar-heading">
+    <section className="sidebar-section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="sidebar-heading">
         Favorite projects
       </h2>
       {favorites.length === 0 ? (

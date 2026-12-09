@@ -1,6 +1,7 @@
 import { Settings } from 'lucide-react'
 import { Link } from 'react-router'
 import PageHeader from '../layout/PageHeader.tsx'
+import Section from '../shared/Section.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import CreateTaskForm from '../tasks/CreateTaskForm.tsx'
 import TaskList from '../tasks/TaskList.tsx'
@@ -30,10 +31,9 @@ export default function ProjectPage() {
         <div className="page-split-side">
           <CreateTaskForm projects={[project]} />
         </div>
-        <section className="page-section" aria-labelledby="project-tasks">
-          <h2 id="project-tasks">Tasks</h2>
+        <Section title="Tasks">
           <TaskList project={project} />
-        </section>
+        </Section>
       </div>
     </div>
   )

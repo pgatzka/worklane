@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useProjects } from '../projects/useProjects.ts'
 import Loaded from '../shared/Loaded.tsx'
+import Section from '../shared/Section.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import CreateTaskForm from './CreateTaskForm.tsx'
 import TaskList from './TaskList.tsx'
@@ -27,10 +28,9 @@ export default function TasksPage() {
               <div className="page-split-side">
                 <CreateTaskForm projects={loaded} />
               </div>
-              <section className="page-section" aria-labelledby="all-tasks">
-                <h2 id="all-tasks">All tasks</h2>
+              <Section title="All tasks">
                 <TaskList />
-              </section>
+              </Section>
             </div>
           )
         }

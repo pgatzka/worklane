@@ -1,3 +1,4 @@
+import { taskStateTypeValues } from '../api/generated/schema.ts'
 import type { Task } from '../api/types.ts'
 import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { useChangeTask } from './tasks.ts'
@@ -14,7 +15,14 @@ export default function TaskStateSelect({ task }: Props) {
     task.project.key,
     task.key,
   )
-  const options = [task.state, ...task.moves]
+  // Always in the order of the states: the arrow keys move a task right
+  // away, and the next press has to go on in the same direction.
+  const options = [task.state, ...task.moves].toSorted(
+    (one, other) =>
+      taskStateTypeValues.indexOf(one.type) -
+        taskStateTypeValues.indexOf(other.type) ||
+      one.name.localeCompare(other.name),
+  )
   const shown =
     options.find(({ key }) => isPending && key === variables.state) ??
     task.state

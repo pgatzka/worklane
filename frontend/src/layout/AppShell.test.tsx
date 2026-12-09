@@ -24,6 +24,18 @@ test('moves the focus and announces the page when it changes', async () => {
   expect(await screen.findByText('Profile – worklane')).toBeTruthy()
 })
 
+test('opens the next page at its top', async () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo')
+  mockBackend({ 'GET /api/me': anna })
+  const { user } = openApp('/nothing')
+  await heading('Page not found')
+  scrollTo.mockClear()
+  await user.click(screen.getByRole('link', { name: 'anna' }))
+  await heading('Profile')
+
+  expect(scrollTo).toHaveBeenCalledWith(0, 0)
+})
+
 test('skips to the content', async () => {
   mockBackend({ 'GET /api/me': anna })
   const { user } = openApp('/profile')

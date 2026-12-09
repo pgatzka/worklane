@@ -1,7 +1,7 @@
 import { projectResource } from '../api/projectResource.ts'
 import type { TaskState } from '../api/types.ts'
 
-export type TaskStateInput = Pick<TaskState, 'name' | 'description' | 'type'>
+type TaskStateInput = Pick<TaskState, 'name' | 'description' | 'type'>
 
 export const {
   useList: useTaskStates,

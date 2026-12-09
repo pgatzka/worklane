@@ -8,6 +8,7 @@ import {
   details,
   done,
   heading,
+  inProgress,
   mockBackend,
   noAnswer,
   openApp,
@@ -192,6 +193,20 @@ test('moves a task and blocks the next move until it is saved', async () => {
   expect(
     calls.filter(({ route }) => route.startsWith('PATCH')).map((c) => c.body),
   ).toEqual([{ state: 'key-done' }])
+})
+
+test('lists the states in their order, wherever the task is', async () => {
+  await open({
+    'GET /api/tasks': {
+      tasks: [{ ...webTask, state: done, moves: [inProgress, webTask.state] }],
+    },
+  })
+  await screen.findByRole('link', { name: 'Write it' })
+
+  expect(
+    Array.from(select('State of WEB-1').options, ({ text }) => text),
+  ).toEqual(['Open', 'In progress', 'Done'])
+  expect(select('State of WEB-1').value).toBe('key-done')
 })
 
 test('shows the old state again when a task cannot be moved', async () => {

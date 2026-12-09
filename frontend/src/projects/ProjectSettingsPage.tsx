@@ -1,4 +1,5 @@
 import PageHeader from '../layout/PageHeader.tsx'
+import Section from '../shared/Section.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import TaskStatesSettings from '../taskStates/TaskStatesSettings.tsx'
 import TaskTypesSettings from '../taskTypes/TaskTypesSettings.tsx'
@@ -23,10 +24,9 @@ export default function ProjectSettingsPage() {
         <div className="page-split-main">
           <TaskTypesSettings projectKey={project.key} />
           <TaskStatesSettings projectKey={project.key} />
-          <section className="page-section" aria-labelledby="delete-project">
-            <h2 id="delete-project">Delete project</h2>
+          <Section title="Delete project">
             <DeleteProject project={project} />
-          </section>
+          </Section>
         </div>
       </div>
     </div>

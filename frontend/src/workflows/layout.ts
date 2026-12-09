@@ -10,12 +10,12 @@ export const NODE_HEIGHT = 56
 const LETTER_WIDTH = 7
 const NOTE_HEIGHT = 24
 
-export type Point = { x: number; y: number }
+type Point = { x: number; y: number }
 
 /** A line with its way around the boxes and the middle of its note. */
 export type Route = Line & { points: Point[]; notePosition: Point }
 
-export type Layout = {
+type Layout = {
   /** The top left corner of each box, by the key of the state. */
   positions: Map<string, Point>
   routes: Route[]

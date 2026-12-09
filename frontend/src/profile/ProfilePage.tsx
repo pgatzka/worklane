@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react'
+import Section from '../shared/Section.tsx'
 import { usePageTitle } from '../shared/usePageTitle.ts'
 import AvatarPicker from './AvatarPicker.tsx'
 import './ProfilePage.css'
@@ -22,8 +23,7 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <section className="page-section" aria-labelledby="profile-account">
-        <h2 id="profile-account">Account</h2>
+      <Section title="Account">
         <div className="card card-raised profile-account">
           <p className="muted">
             Your password and your personal data are managed in Keycloak, which
@@ -50,7 +50,7 @@ export default function ProfilePage() {
             </a>
           )}
         </div>
-      </section>
+      </Section>
     </div>
   )
 }
