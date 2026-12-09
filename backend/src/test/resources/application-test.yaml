@@ -5,6 +5,10 @@ worklane:
     realm: worklane
     client-id: worklane
     client-secret: secret
+    sync:
+      enabled: false
+      client-id: sync
+      client-secret: secret
 springdoc:
   api-docs:
     enabled: true

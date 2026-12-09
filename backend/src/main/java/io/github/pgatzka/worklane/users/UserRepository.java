@@ -7,8 +7,10 @@ import org.jooq.DSLContext;
 import org.jooq.Records;
 import org.springframework.stereotype.Repository;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static io.github.pgatzka.worklane.jooq.tables.UsersTable.USERS;
@@ -47,6 +49,25 @@ class UserRepository {
                 .set(USERS.USERNAME, username)
                 .set(USERS.ACTIVE, active)
                 .set(USERS.UPDATED_BY, actorId)
+                .execute();
+    }
+
+    Set<UUID> activeKeycloakIds() {
+        return new HashSet<>(dsl.select(USERS.KEYCLOAK_ID).from(USERS).where(USERS.ACTIVE.isTrue())
+                .fetch(USERS.KEYCLOAK_ID));
+    }
+
+    /** Whether the row of an account exists with exactly this content. */
+    boolean isCurrent(UUID keycloakId, String username, boolean active) {
+        return dsl.fetchExists(USERS, USERS.KEYCLOAK_ID.eq(keycloakId), USERS.USERNAME.eq(username),
+                USERS.ACTIVE.eq(active));
+    }
+
+    void deactivate(UUID keycloakId, Long actorId) {
+        dsl.update(USERS)
+                .set(USERS.ACTIVE, false)
+                .set(USERS.UPDATED_BY, actorId)
+                .where(USERS.KEYCLOAK_ID.eq(keycloakId))
                 .execute();
     }
 

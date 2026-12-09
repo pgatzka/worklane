@@ -1,14 +1,21 @@
-import { Controls, ReactFlow } from '@xyflow/react'
+import { Controls, MarkerType, ReactFlow } from '@xyflow/react'
+import type { ReactFlowInstance } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TaskState, Workflow } from '../api/types.ts'
-import { edgesOf } from './edges.ts'
-import { NODE_HEIGHT, NODE_WIDTH, placeStates } from './layout.ts'
+import { layOut, NODE_HEIGHT, NODE_WIDTH } from './layout.ts'
+import MoveLine from './MoveLine.tsx'
+import type { MoveLineType } from './MoveLine.tsx'
+import { linesOf } from './moves.ts'
 import StateNode from './StateNode.tsx'
 import type { StateNodeType } from './StateNode.tsx'
 import './WorkflowDiagram.css'
 
 const NODE_TYPES = { state: StateNode }
+const EDGE_TYPES = { move: MoveLine }
+const ARROW = { type: MarkerType.ArrowClosed, width: 18, height: 18 }
+const BACK_ARROW = { ...ARROW, orient: 'auto-start-reverse' }
+const FIT = { padding: '40px', maxZoom: 1 } as const
 
 type Props = {
   /** The task states of the project; the diagram shows those in use. */
@@ -21,8 +28,12 @@ type Props = {
  * arrows. It cannot be changed here, only moved and zoomed.
  */
 export default function WorkflowDiagram({ states, workflow }: Props) {
+  const [flow, setFlow] =
+    useState<ReactFlowInstance<StateNodeType, MoveLineType>>()
+
   const { nodes, edges } = useMemo(() => {
-    const positions = placeStates(workflow)
+    const lines = linesOf(workflow, states)
+    const { positions, routes } = layOut(workflow, lines)
     return {
       nodes: states.flatMap((state): StateNodeType[] => {
         const position = positions.get(state.key)
@@ -39,9 +50,29 @@ export default function WorkflowDiagram({ states, workflow }: Props) {
             ]
           : []
       }),
-      edges: edgesOf(workflow, (key) => positions.get(key)?.x ?? 0),
+      edges: routes.map((route): MoveLineType => ({
+        id: `${route.from} ${route.to}`,
+        type: 'move',
+        source: route.from,
+        target: route.to,
+        ariaLabel: route.label,
+        markerEnd: ARROW,
+        markerStart: route.both ? BACK_ARROW : undefined,
+        data: { route },
+      })),
     }
   }, [states, workflow])
+
+  // The whole picture stays in view when it or the window changes.
+  useEffect(() => {
+    if (!flow) {
+      return
+    }
+    const fit = () => void flow.fitView(FIT)
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [flow, nodes])
 
   return (
     <section
@@ -49,13 +80,13 @@ export default function WorkflowDiagram({ states, workflow }: Props) {
       aria-label="Diagram of the workflow"
     >
       <ReactFlow
-        // The picture fits the view again when a state comes or goes.
-        key={nodes.map((node) => node.id).join(' ')}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
+        onInit={setFlow}
         fitView
-        fitViewOptions={{ padding: '32px', maxZoom: 1 }}
+        fitViewOptions={FIT}
         minZoom={0.25}
         // The wheel scrolls the page; the buttons zoom.
         zoomOnScroll={false}

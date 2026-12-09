@@ -6,6 +6,7 @@ import ErrorAlert from '../shared/ErrorAlert.tsx'
 import LoadFailed from '../shared/LoadFailed.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
 import SelectField from '../shared/SelectField.tsx'
+import SubmitButton from '../shared/SubmitButton.tsx'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
 import { useUnsavedChanges } from '../shared/unsavedStore.ts'
@@ -137,9 +138,9 @@ export default function CreateTaskForm({ projects }: Props) {
       />
       <ErrorAlert title="Could not create the task" error={error} />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={isPending}>
-          {isPending ? 'Creating…' : 'Create task'}
-        </button>
+        <SubmitButton pending={isPending} pendingLabel="Creating…">
+          Create task
+        </SubmitButton>
       </div>
     </form>
   )

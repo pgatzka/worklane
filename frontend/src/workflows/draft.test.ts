@@ -4,6 +4,7 @@ import { done, inProgress, open } from '../testing.tsx'
 import {
   problemsOf,
   sameWorkflow,
+  stuckStates,
   toggleState,
   toggleTransition,
 } from './draft.ts'
@@ -54,6 +55,16 @@ test('names what is missing', () => {
       states,
     )[0],
   ).toContain('lead from the start state')
+})
+
+test('finds the states that a task cannot be finished from', () => {
+  expect(stuckStates(workflow, states)).toEqual([])
+  const blocked = toggleTransition(
+    toggleTransition(workflow, { from: 'key-progress', to: 'key-done' }),
+    { from: 'key-open', to: 'key-done' },
+  )
+  expect(problemsOf(blocked, states)).toEqual([])
+  expect(stuckStates(blocked, states)).toEqual([inProgress])
 })
 
 test('copes with a loop', () => {

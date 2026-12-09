@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { SubmitEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { TaskState, TaskType, Workflow } from '../api/types.ts'
 import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
 import { useUnsavedChanges } from '../shared/unsavedStore.ts'
 import { useChangeWorkflow } from '../taskTypes/taskTypes.ts'
-import { problemsOf, sameWorkflow } from './draft.ts'
+import { problemsOf, sameWorkflow, stuckStates } from './draft.ts'
 import StatesSection from './StatesSection.tsx'
 import TransitionsSection from './TransitionsSection.tsx'
 import WorkflowDiagram from './WorkflowDiagram.tsx'
@@ -29,6 +30,8 @@ export default function WorkflowEditor({ projectKey, type, states }: Props) {
   const workflow = draft ?? type.workflow
   const unchanged = sameWorkflow(workflow, type.workflow)
   const problems = problemsOf(workflow, states)
+  const stuck = problems.length === 0 ? stuckStates(workflow, states) : []
+  const statusId = useId()
   useUnsavedChanges(!unchanged && !isPending)
 
   function change(next: Workflow | undefined) {
@@ -40,8 +43,10 @@ export default function WorkflowEditor({ projectKey, type, states }: Props) {
     event.preventDefault()
     mutate(workflow, {
       onSuccess: () => {
-        setDraft(undefined)
+        flushSync(() => setDraft(undefined))
         showNotice('Workflow saved')
+        // The button is disabled now and cannot keep the focus.
+        document.getElementById(statusId)?.focus()
       },
     })
   }
@@ -76,9 +81,23 @@ export default function WorkflowEditor({ projectKey, type, states }: Props) {
               ))}
             </div>
           )}
+          {stuck.length > 0 && (
+            <div className="alert alert-warning" role="status">
+              <span className="alert-title">Tasks can get stuck</span>
+              <span>
+                No move leads on to a done state from:{' '}
+                {stuck.map(({ name }) => name).join(', ')}. You can save it like
+                this.
+              </span>
+            </div>
+          )}
           <ErrorAlert title="Could not save the workflow" error={error} />
           <div className="actions">
-            <span className="workflow-save-status muted">
+            <span
+              id={statusId}
+              className="workflow-save-status muted"
+              tabIndex={-1}
+            >
               {unchanged ? 'No changes' : 'Not saved yet'}
             </span>
             <button

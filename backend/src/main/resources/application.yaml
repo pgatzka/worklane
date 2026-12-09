@@ -32,3 +32,9 @@ springdoc:
 logging:
   level:
     org.jooq.Constants: warn
+worklane:
+  keycloak:
+    sync:
+      enabled: true
+      # How long a deactivated account can go on working.
+      interval: 1m

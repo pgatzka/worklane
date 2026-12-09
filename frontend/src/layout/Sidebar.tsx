@@ -23,7 +23,7 @@ export default function Sidebar({ me }: Props) {
           <ListTodo aria-hidden="true" />
           Tasks
         </NavLink>
-        <NavLink className="sidebar-link" to="/projects" end>
+        <NavLink className="sidebar-link" to="/projects">
           <FolderKanban aria-hidden="true" />
           Projects
         </NavLink>

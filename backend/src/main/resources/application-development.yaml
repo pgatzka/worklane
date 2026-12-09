@@ -15,3 +15,6 @@ worklane:
     realm: worklane
     client-id: worklane
     client-secret: worklane-development
+    sync:
+      client-id: worklane-sync
+      client-secret: worklane-sync-development

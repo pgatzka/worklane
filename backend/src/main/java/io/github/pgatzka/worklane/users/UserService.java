@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -19,7 +20,25 @@ public class UserService {
     /** Creates or refreshes the local row of an account that has just signed in. */
     @Transactional
     public void signedIn(UUID keycloakId, String username) {
-        users.save(keycloakId, username, true, null);
+        refresh(keycloakId, username, true);
+    }
+
+    /** Brings the local row of an account in line with Keycloak. */
+    @Transactional
+    public void refresh(UUID keycloakId, String username, boolean active) {
+        if (!users.isCurrent(keycloakId, username, active)) {
+            users.save(keycloakId, username, active, null);
+        }
+    }
+
+    /** For an account that Keycloak does not have any more; its tasks keep the row. */
+    @Transactional
+    public void deactivate(UUID keycloakId) {
+        users.deactivate(keycloakId, null);
+    }
+
+    public Set<UUID> activeKeycloakIds() {
+        return users.activeKeycloakIds();
     }
 
     public Optional<User> findActive(UUID keycloakId) {

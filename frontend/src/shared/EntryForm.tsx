@@ -3,6 +3,7 @@ import type { ReactNode, SubmitEvent } from 'react'
 import { errorText, hasCode } from '../api/errors.ts'
 import ErrorAlert from './ErrorAlert.tsx'
 import { showNotice } from './noticeStore.ts'
+import SubmitButton from './SubmitButton.tsx'
 import TextAreaField from './TextAreaField.tsx'
 import TextField from './TextField.tsx'
 import { useUnsavedChanges } from './unsavedStore.ts'
@@ -116,13 +117,9 @@ export default function EntryForm({
         >
           Cancel
         </button>
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={saving.isPending}
-        >
-          {saving.isPending ? 'Saving…' : initial ? 'Save' : `Add ${noun}`}
-        </button>
+        <SubmitButton pending={saving.isPending} pendingLabel="Saving…">
+          {initial ? 'Save' : `Add ${noun}`}
+        </SubmitButton>
       </div>
     </form>
   )

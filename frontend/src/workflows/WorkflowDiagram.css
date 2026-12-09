@@ -11,7 +11,7 @@
   --xy-controls-button-color-hover: var(--text);
   --xy-controls-button-border-color: var(--border-muted);
   --xy-attribution-background-color: transparent;
-  height: 22rem;
+  height: 26rem;
   overflow: hidden;
   background: var(--bg-dark);
 }
@@ -76,7 +76,7 @@
   font-size: var(--text-sm);
 }
 
-/* Where the arrows meet a state; nothing can be connected by hand. */
+/* Nothing can be connected by hand. */
 .workflow-node .react-flow__handle {
   width: 1px;
   height: 1px;

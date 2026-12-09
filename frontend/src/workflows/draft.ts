@@ -93,6 +93,21 @@ export function problemsOf(workflow: Workflow, states: TaskState[]) {
     : ['Allow moves that lead from the start state to a done state.']
 }
 
+/**
+ * The states that a task can get to but not finish from. The workflow can
+ * be saved like this; the user should know.
+ */
+export function stuckStates(workflow: Workflow, states: TaskState[]) {
+  const isDone = (key: string) =>
+    states.some((state) => state.key === key && state.type === 'done')
+  const fromStart = reachable(workflow)
+  return states.filter(
+    ({ key }) =>
+      fromStart.has(key) &&
+      ![...reachable({ ...workflow, start: key })].some(isDone),
+  )
+}
+
 /** The same workflow gives the same text, whatever the order it is in. */
 function fingerprint({ start, states, transitions }: Workflow) {
   return JSON.stringify([

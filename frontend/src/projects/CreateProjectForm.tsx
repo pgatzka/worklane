@@ -4,6 +4,7 @@ import { errorText, hasCode } from '../api/errors.ts'
 import { limits } from '../api/generated/limits.ts'
 import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
+import SubmitButton from '../shared/SubmitButton.tsx'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
 import { useUnsavedChanges } from '../shared/unsavedStore.ts'
@@ -115,9 +116,9 @@ export default function CreateProjectForm() {
         error={nameTaken || codeTaken ? null : error}
       />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={isPending}>
-          {isPending ? 'Creating…' : 'Create project'}
-        </button>
+        <SubmitButton pending={isPending} pendingLabel="Creating…">
+          Create project
+        </SubmitButton>
       </div>
     </form>
   )

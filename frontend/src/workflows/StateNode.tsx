@@ -17,15 +17,14 @@ export default function StateNode({ data }: NodeProps<StateNodeType>) {
       data-start={isStart || undefined}
       title={state.description || undefined}
     >
-      <Handle type="target" id="in" position={Position.Left} />
-      <Handle type="target" id="back-in" position={Position.Bottom} />
+      {/* React Flow draws no line without them; MoveLine ignores them. */}
+      <Handle type="target" position={Position.Left} />
+      <Handle type="source" position={Position.Right} />
       <span className="workflow-node-name">{state.name}</span>
       <span className="workflow-node-meta">
         <TaskStateBadge type={state.type} />
         {isStart && <span className="muted">Start</span>}
       </span>
-      <Handle type="source" id="out" position={Position.Right} />
-      <Handle type="source" id="back-out" position={Position.Bottom} />
     </div>
   )
 }

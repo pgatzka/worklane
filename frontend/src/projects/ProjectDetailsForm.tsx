@@ -5,6 +5,7 @@ import { limits } from '../api/generated/limits.ts'
 import type { Project } from '../api/types.ts'
 import ErrorAlert from '../shared/ErrorAlert.tsx'
 import { showNotice } from '../shared/noticeStore.ts'
+import SubmitButton from '../shared/SubmitButton.tsx'
 import TextAreaField from '../shared/TextAreaField.tsx'
 import TextField from '../shared/TextField.tsx'
 import { useUnsavedChanges } from '../shared/unsavedStore.ts'
@@ -85,9 +86,9 @@ export default function ProjectDetailsForm({ project }: Props) {
         error={nameTaken ? null : error}
       />
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={isPending}>
-          {isPending ? 'Saving…' : 'Save'}
-        </button>
+        <SubmitButton pending={isPending} pendingLabel="Saving…">
+          Save
+        </SubmitButton>
       </div>
     </form>
   )

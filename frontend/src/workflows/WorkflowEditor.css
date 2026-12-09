@@ -13,6 +13,11 @@
   min-width: 0;
 }
 
+/* Keeps a focused input above the bar with the buttons. */
+.workflow-form :is(input, select, a) {
+  scroll-margin-bottom: 12rem;
+}
+
 /* Stays in view, because the form is long. */
 .workflow-save {
   position: sticky;
@@ -28,6 +33,7 @@
 .workflow-save-status {
   align-self: center;
   margin-right: auto;
+  outline: none;
 }
 
 @media (min-width: 72rem) {
